@@ -1,0 +1,126 @@
+export type ScreenId =
+  | 'dashboard'
+  | 'finish-offer'
+  | 'finish-sales-invoice'
+  | 'payment-advise'
+  | 'goods-return-advise';
+
+export interface NavEntryItem {
+  id: string;
+  label: string;
+  description?: string;
+  icon: string;
+  shortcut?: string;
+  category: 'Overview' | 'Data Entry' | 'Masters' | 'Reports & Utilities';
+  targetScreen?: ScreenId;
+}
+
+export const SCREEN_META: Record<
+  ScreenId,
+  { title: string; subtitle: string; icon: string; badge: string }
+> = {
+  dashboard: {
+    title: 'Workspace Overview',
+    subtitle: 'Bhavesh Textile Agency · FY 01/04/2026 – 31/03/2027',
+    icon: 'space_dashboard',
+    badge: 'PRO+ v15.5.1',
+  },
+  'finish-offer': {
+    title: 'Finish Offer',
+    subtitle: 'Create and manage finished fabric offers & shade instructions',
+    icon: 'local_offer',
+    badge: 'Ctrl+L',
+  },
+  'finish-sales-invoice': {
+    title: 'Finish Sales Invoice',
+    subtitle: 'Bill dispatch items, bales, sundry charges & net receivables',
+    icon: 'receipt_long',
+    badge: 'Ctrl+F',
+  },
+  'payment-advise': {
+    title: 'Payment Advise',
+    subtitle: 'Reconcile party bills, sundry deductions & payment modes',
+    icon: 'payments',
+    badge: 'Ctrl+M',
+  },
+  'goods-return-advise': {
+    title: 'Goods Return Advise',
+    subtitle: 'Record returned lots, GST adjustments & bill settlements',
+    icon: 'assignment_return',
+    badge: 'Ctrl+S',
+  },
+};
+
+export const PRIMARY_NAV_ITEMS: NavEntryItem[] = [
+  {
+    id: 'overview',
+    label: 'Dashboard',
+    description: 'Overview & system status',
+    icon: 'space_dashboard',
+    shortcut: 'ESC',
+    category: 'Overview',
+    targetScreen: 'dashboard',
+  },
+  {
+    id: 'finish-offer',
+    label: 'Finish Offer',
+    description: 'Order & shade entry',
+    icon: 'local_offer',
+    shortcut: 'Ctrl+L',
+    category: 'Data Entry',
+    targetScreen: 'finish-offer',
+  },
+  {
+    id: 'finish-sales-invoice',
+    label: 'Finish Sales Invoice',
+    description: 'Sales billing & sundry',
+    icon: 'receipt_long',
+    shortcut: 'Ctrl+F',
+    category: 'Data Entry',
+    targetScreen: 'finish-sales-invoice',
+  },
+  {
+    id: 'payment-advise',
+    label: 'Payment Advise',
+    description: 'Bill adjustments & mode',
+    icon: 'payments',
+    shortcut: 'Ctrl+M',
+    category: 'Data Entry',
+    targetScreen: 'payment-advise',
+  },
+  {
+    id: 'goods-return-advise',
+    label: 'Goods Return Advise',
+    description: 'Returns & GST credits',
+    icon: 'assignment_return',
+    shortcut: 'Ctrl+S',
+    category: 'Data Entry',
+    targetScreen: 'goods-return-advise',
+  },
+];
+
+export const COMMAND_PALETTE_ITEMS: NavEntryItem[] = [
+  ...PRIMARY_NAV_ITEMS,
+  { id: 'party-master', label: 'Party Master', icon: 'person', shortcut: 'Ctrl+A', category: 'Masters' },
+  { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters' },
+  { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters' },
+  { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters' },
+  { id: 'broker-master', label: 'Broker Master', icon: 'handshake', category: 'Masters' },
+  { id: 'mill-master', label: 'Mill / Weaver Master', icon: 'factory', category: 'Masters' },
+  { id: 'account-master', label: 'Account / Ledger Master', icon: 'account_balance', category: 'Masters' },
+  { id: 'narration-master', label: 'Narration Master', icon: 'notes', category: 'Masters' },
+  { id: 'opening-balance', label: 'Opening Balance', icon: 'balance', category: 'Masters' },
+  { id: 'company-profile', label: 'Company Profile', icon: 'domain', category: 'Masters' },
+  { id: 'yarn-order', label: 'Yarn Order', icon: 'gesture', category: 'Data Entry' },
+  { id: 'yarn-sales-invoice', label: 'Yarn Sales Invoice', icon: 'description', category: 'Data Entry' },
+  { id: 'grey-bill', label: 'Grey Bill', icon: 'article', shortcut: 'Ctrl+G', category: 'Data Entry' },
+  { id: 'desp-advise-party', label: 'Despatch Advise (Party)', icon: 'send', category: 'Data Entry' },
+  { id: 'desp-advise-agent', label: 'Despatch Advise (Agent)', icon: 'forward_to_inbox', category: 'Data Entry' },
+  { id: 'jv-entry', label: 'JV Entry', icon: 'swap_horiz', category: 'Data Entry' },
+  { id: 'gst-dr-cr-note', label: 'GST Dr Note / Cr Note', icon: 'request_quote', category: 'Data Entry' },
+  { id: 'ledger-display', label: 'Ledger Display', icon: 'menu_book', shortcut: 'Ctrl+X', category: 'Reports & Utilities' },
+  { id: 'outstanding', label: 'Outstanding', icon: 'account_balance_wallet', shortcut: 'Ctrl+O', category: 'Reports & Utilities' },
+  { id: 'sales-reports', label: 'Sales Reports', icon: 'analytics', shortcut: 'Ctrl+P', category: 'Reports & Utilities' },
+  { id: 'daily-summary', label: 'Daily Summary', icon: 'summarize', shortcut: 'Ctrl+R', category: 'Reports & Utilities' },
+  { id: 'backup-data', label: 'Backup Database', icon: 'cloud_upload', category: 'Reports & Utilities' },
+];
