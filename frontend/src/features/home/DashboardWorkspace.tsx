@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -26,7 +26,7 @@ const MODULE_CARDS: Array<{
     icon: 'local_offer',
     shortcut: 'Ctrl+L',
     accentClass: 'bg-blue-50 text-brand-700',
-    badgeText: 'Entry #4 Active',
+    badgeText: 'Next Entry #1',
   },
   {
     id: 'finish-sales-invoice',
@@ -71,6 +71,23 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   onOpenPalette,
   onStatusToast,
 }) => {
+  const [nextOfferEntryNo, setNextOfferEntryNo] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/finish-offers/next-entry-no')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.nextEntryNo === 'number') {
+          setNextOfferEntryNo(data.nextEntryNo);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const quickMasters = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Masters').slice(0, 6);
   const quickReports = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Reports & Utilities');
 
@@ -153,7 +170,11 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <Badge tone="neutral">{mod.badgeText}</Badge>
+                <Badge tone="neutral">
+                  {mod.id === 'finish-offer' && nextOfferEntryNo !== null
+                    ? `Next Entry #${nextOfferEntryNo}`
+                    : mod.badgeText}
+                </Badge>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:translate-x-0.5 transition-transform">
                   Open
                   <span className="material-symbols-rounded text-[16px]" aria-hidden="true">

@@ -1,31 +1,44 @@
 import React from 'react';
 
+export interface SelectOptionItem {
+  value: string;
+  label: string;
+}
+
 interface FormFieldProps {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
+  type?: 'text' | 'date' | 'number';
   placeholder?: string;
   tabular?: boolean;
   highlight?: boolean;
   readOnly?: boolean;
   options?: string[];
+  optionItems?: SelectOptionItem[];
+  emptyOptionLabel?: string;
+  actionSlot?: React.ReactNode;
   className?: string;
 }
 
 /**
- * Clean modern form control supporting text input or select dropdown with subtle focus states.
+ * Clean modern form control supporting text/date input or select dropdown with optional trailing action.
  */
 export const FormField: React.FC<FormFieldProps> = ({
   id,
   label,
   value,
   onChange,
+  type = 'text',
   placeholder = '',
   tabular = false,
   highlight = false,
   readOnly = false,
   options,
+  optionItems,
+  emptyOptionLabel,
+  actionSlot,
   className = '',
 }) => {
   const baseInput = `w-full h-9 rounded-lg border text-xs sm:text-[13px] px-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
@@ -38,36 +51,48 @@ export const FormField: React.FC<FormFieldProps> = ({
       : 'bg-white text-slate-900 border-slate-200 hover:border-slate-300'
   }`;
 
+  const normalizedOptions: SelectOptionItem[] | undefined = optionItems
+    ? optionItems
+    : options
+    ? options.map((opt) => ({ value: opt, label: opt }))
+    : undefined;
+
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       <label htmlFor={id} className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
         {label}
       </label>
-      {options ? (
-        <select
-          id={id}
-          value={value}
-          disabled={readOnly}
-          onChange={(e) => onChange(e.target.value)}
-          className={baseInput}
-        >
-          {options.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          id={id}
-          type="text"
-          value={value}
-          readOnly={readOnly}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          className={baseInput}
-        />
-      )}
+      <div className="flex items-center gap-1.5">
+        {normalizedOptions ? (
+          <select
+            id={id}
+            value={value}
+            disabled={readOnly}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${baseInput} flex-1 min-w-0`}
+          >
+            {emptyOptionLabel !== undefined && (
+              <option value="">{emptyOptionLabel}</option>
+            )}
+            {normalizedOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            id={id}
+            type={type}
+            value={value}
+            readOnly={readOnly}
+            placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${baseInput} flex-1 min-w-0`}
+          />
+        )}
+        {actionSlot && <div className="shrink-0">{actionSlot}</div>}
+      </div>
     </div>
   );
 };

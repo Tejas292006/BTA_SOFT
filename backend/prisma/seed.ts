@@ -38,12 +38,40 @@ async function main() {
     create: { companyId: company.id, name: 'DEFAULT TRANSPORT', city: 'AHMDABAD' },
   });
 
+  await prisma.transport.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'VRL LOGISTICS' } },
+    update: {},
+    create: { companyId: company.id, name: 'VRL LOGISTICS', city: 'SURAT' },
+  });
+
+  await prisma.transport.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'SHREE MARUTI TRANSPORT' } },
+    update: {},
+    create: { companyId: company.id, name: 'SHREE MARUTI TRANSPORT', city: 'MUMBAI' },
+  });
+
   await prisma.broker.upsert({
     where: {
       companyId_name_role: { companyId: company.id, name: 'DEFAULT AGENT', role: 'AGENT' },
     },
     update: {},
-    create: { companyId: company.id, name: 'DEFAULT AGENT', role: 'AGENT' },
+    create: { companyId: company.id, name: 'DEFAULT AGENT', role: 'AGENT', city: 'AHMDABAD' },
+  });
+
+  await prisma.broker.upsert({
+    where: {
+      companyId_name_role: { companyId: company.id, name: 'DEFAULT AGENT', role: 'SUB_AGENT' },
+    },
+    update: {},
+    create: { companyId: company.id, name: 'DEFAULT AGENT', role: 'SUB_AGENT', city: 'AHMDABAD' },
+  });
+
+  await prisma.broker.upsert({
+    where: {
+      companyId_name_role: { companyId: company.id, name: 'DEFAULT SUPP AGENT', role: 'SUPP_AGENT' },
+    },
+    update: {},
+    create: { companyId: company.id, name: 'DEFAULT SUPP AGENT', role: 'SUPP_AGENT' },
   });
 
   await prisma.party.upsert({
@@ -52,10 +80,34 @@ async function main() {
     create: { companyId: company.id, name: 'KK', city: 'AHMDABAD' },
   });
 
+  await prisma.party.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'SUNDRAM FABRICS' } },
+    update: {},
+    create: { companyId: company.id, name: 'SUNDRAM FABRICS', city: 'SURAT' },
+  });
+
+  await prisma.party.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'V.P TEXTILES MANDSAUR' } },
+    update: {},
+    create: { companyId: company.id, name: 'V.P TEXTILES MANDSAUR', city: 'MANDSAUR' },
+  });
+
   await prisma.supplier.upsert({
     where: { companyId_name: { companyId: company.id, name: 'CHOTHMATA SYNTHETICS' } },
     update: {},
-    create: { companyId: company.id, name: 'CHOTHMATA SYNTHETICS' },
+    create: { companyId: company.id, name: 'CHOTHMATA SYNTHETICS', city: 'BHILWARA' },
+  });
+
+  await prisma.supplier.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'BALAJI FABRICS' } },
+    update: {},
+    create: { companyId: company.id, name: 'BALAJI FABRICS', city: 'BHIWANDI' },
+  });
+
+  await prisma.supplier.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'AMRIT SPINNERS PVT LTD' } },
+    update: {},
+    create: { companyId: company.id, name: 'AMRIT SPINNERS PVT LTD', city: 'MUMBAI' },
   });
 
   console.log('Seeded Bhavesh Textile Agency baseline masters.');

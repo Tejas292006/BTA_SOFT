@@ -1,7 +1,9 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
 import { entriesRouter } from './routes/entries.js';
+import { finishOffersRouter } from './routes/finishOffers.js';
 import { healthRouter } from './routes/health.js';
+import { mastersRouter } from './routes/masters.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 5000);
@@ -11,6 +13,8 @@ app.use(express.json());
 
 app.use('/api/health', healthRouter);
 app.use('/api/entries', entriesRouter);
+app.use('/api/masters', mastersRouter);
+app.use('/api/finish-offers', finishOffersRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   const message = err instanceof Error ? err.message : 'Internal server error';

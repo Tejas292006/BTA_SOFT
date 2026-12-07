@@ -7,6 +7,7 @@ interface WorkspaceActionBarProps {
   entryLabel: string;
   hints?: string[];
   showPrint?: boolean;
+  isBusy?: boolean;
   onAction: (action: WorkspaceActionId) => void;
 }
 
@@ -17,6 +18,7 @@ export const WorkspaceActionBar: React.FC<WorkspaceActionBarProps> = ({
   entryLabel,
   hints = ['ESC Close', 'F1 Next Step', 'F3 Delete Row'],
   showPrint = false,
+  isBusy = false,
   onAction,
 }) => {
   return (
@@ -48,16 +50,16 @@ export const WorkspaceActionBar: React.FC<WorkspaceActionBarProps> = ({
         <Button variant="outline" size="sm" icon="search" onClick={() => onAction('view')}>
           View
         </Button>
-        <Button variant="danger" size="sm" icon="delete" onClick={() => onAction('delete')}>
+        <Button variant="danger" size="sm" icon="delete" disabled={isBusy} onClick={() => onAction('delete')}>
           Delete
         </Button>
         {showPrint && (
-          <Button variant="outline" size="sm" icon="print" onClick={() => onAction('print')}>
+          <Button variant="outline" size="sm" icon="print" disabled={isBusy} onClick={() => onAction('print')}>
             Print
           </Button>
         )}
-        <Button variant="primary" size="sm" icon="save" onClick={() => onAction('save')}>
-          Save Entry
+        <Button variant="primary" size="sm" icon="save" disabled={isBusy} onClick={() => onAction('save')}>
+          {isBusy ? 'Saving...' : 'Save Entry'}
         </Button>
         <Button variant="ghost" size="sm" icon="close" onClick={() => onAction('close')}>
           Close
