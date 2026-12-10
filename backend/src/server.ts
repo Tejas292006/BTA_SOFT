@@ -1,7 +1,9 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
+import { warmWorkspaceCache } from './lib/companyContext.js';
 import { entriesRouter } from './routes/entries.js';
 import { finishOffersRouter } from './routes/finishOffers.js';
+import { finishSalesInvoicesRouter } from './routes/finishSalesInvoices.js';
 import { healthRouter } from './routes/health.js';
 import { mastersRouter } from './routes/masters.js';
 
@@ -15,6 +17,7 @@ app.use('/api/health', healthRouter);
 app.use('/api/entries', entriesRouter);
 app.use('/api/masters', mastersRouter);
 app.use('/api/finish-offers', finishOffersRouter);
+app.use('/api/finish-sales-invoices', finishSalesInvoicesRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   const message = err instanceof Error ? err.message : 'Internal server error';
@@ -23,4 +26,5 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 app.listen(PORT, () => {
   console.log(`Soft Tex Agency backend listening on http://localhost:${PORT}`);
+  void warmWorkspaceCache();
 });

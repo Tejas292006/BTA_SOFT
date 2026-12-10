@@ -1,0 +1,338 @@
+import React, { useState } from 'react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
+
+export interface PendingOfferItemDto {
+  offerItemId: string;
+  offerId: string;
+  offerEntryNo: number;
+  offerNo: string;
+  suppOfferNo: string;
+  offerDate: string;
+  caseIdNo: string;
+  despatch: string;
+  transportId: string;
+  transportName: string;
+  agentId: string;
+  agentName: string;
+  suppAgentId: string;
+  suppAgentName: string;
+  subAgentId: string;
+  subAgentName: string;
+  salesManId: string;
+  salesManName: string;
+  sno: number;
+  itemName: string;
+  cut: number | null;
+  shadeDet: string;
+  pcs: number;
+  qtyType: string;
+  rate: number;
+  remark: string;
+  isCleared: boolean;
+  orderedQty: number;
+  billedQty: number;
+  remainingQty: number;
+  isCompleted: boolean;
+}
+
+export interface LinkedInvoiceRowSummary {
+  offerItemId?: string;
+  pcs: string;
+  meters: string;
+  rtOn: string;
+  forceComplete: string;
+}
+
+interface PendingOffersCardProps {
+  partySelected: boolean;
+  supplierSelected: boolean;
+  loading: boolean;
+  pendingItems: PendingOfferItemDto[];
+  completedItems: PendingOfferItemDto[];
+  invoiceRows: LinkedInvoiceRowSummary[];
+  onAddOfferItem: (offerItem: PendingOfferItemDto) => void;
+  onRemoveOfferItem: (offerItemId: string) => void;
+  onToggleForceCompleteInInvoice: (offerItemId: string, forceComplete: boolean) => void;
+  onForceCompleteDirectly: (offerItem: PendingOfferItemDto) => Promise<void>;
+  onAddAllPending: () => void;
+}
+
+function formatShortDate(isoDate: string): string {
+  const parts = isoDate.slice(0, 10).split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+}
+
+/**
+ * Displays pending Finish Offer orders for the selected Party + Supplier,
+ * allowing partial billing, remaining quantity tracking, and Force Complete.
+ */
+export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
+  partySelected,
+  supplierSelected,
+  loading,
+  pendingItems,
+  completedItems,
+  invoiceRows,
+  onAddOfferItem,
+  onRemoveOfferItem,
+  onToggleForceCompleteInInvoice,
+  onForceCompleteDirectly,
+  onAddAllPending,
+}) => {
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [forcingId, setForcingId] = useState<string | null>(null);
+
+  if (!partySelected || !supplierSelected) {
+    return (
+      <Card>
+        <CardHeader
+          title="Finish Offer Orders"
+          subtitle="Select both Party Name and Supplier Name to load pending Finish Offer orders"
+          icon="local_offer"
+          action={<Badge tone="neutral">Waiting for Party & Supplier</Badge>}
+        />
+      </Card>
+    );
+  }
+
+  const handleDirectForceComplete = async (item: PendingOfferItemDto) => {
+    setForcingId(item.offerItemId);
+    try {
+      await onForceCompleteDirectly(item);
+    } finally {
+      setForcingId(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title="Finish Offer Orders"
+        subtitle="Select pending orders to bill (partial qty keeps remaining balance; Force Complete closes the order)"
+        icon="local_offer"
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={pendingItems.length > 0 ? 'amber' : 'emerald'}>
+              {pendingItems.length} Pending
+            </Badge>
+            {completedItems.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={showCompleted ? 'visibility_off' : 'visibility'}
+                onClick={() => setShowCompleted((v) => !v)}
+              >
+                {showCompleted ? 'Hide Completed' : `Completed (${completedItems.length})`}
+              </Button>
+            )}
+            {pendingItems.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon="playlist_add"
+                onClick={onAddAllPending}
+              >
+                Add All Pending
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {loading ? (
+        <div className="px-5 py-6 text-xs text-slate-500">Loading Finish Offer orders...</div>
+      ) : pendingItems.length === 0 && (!showCompleted || completedItems.length === 0) ? (
+        <div className="px-5 py-6 text-xs text-slate-500 flex items-center justify-between">
+          <span>No pending Finish Offer orders found for this Party and Supplier.</span>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="bg-slate-50/90 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="w-10 px-3 py-2 text-center">Sel</th>
+                <th className="px-3 py-2">Offer #</th>
+                <th className="px-3 py-2">Item / Cut / Shade</th>
+                <th className="px-3 py-2 text-right">Ordered</th>
+                <th className="px-3 py-2 text-right">Prev. Billed</th>
+                <th className="px-3 py-2 text-right">Remaining</th>
+                <th className="px-3 py-2 text-right">Rate</th>
+                <th className="px-3 py-2">Invoice Status / Force Complete</th>
+                <th className="px-3 py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {pendingItems.map((item) => {
+                const linkedRows = invoiceRows.filter((r) => r.offerItemId === item.offerItemId);
+                const isSelected = linkedRows.length > 0;
+                const currentBillQty = linkedRows.reduce((sum, r) => {
+                  const val =
+                    item.qtyType === 'PCS'
+                      ? parseFloat(r.pcs) || parseFloat(r.meters) || 0
+                      : parseFloat(r.meters) || 0;
+                  return sum + val;
+                }, 0);
+                const isForceComplete = linkedRows.some((r) => r.forceComplete === 'YES');
+                const afterSaveRemaining = isForceComplete
+                  ? 0
+                  : Math.max(0, Number((item.remainingQty - currentBillQty).toFixed(2)));
+
+                return (
+                  <tr
+                    key={item.offerItemId}
+                    className={isSelected ? 'bg-brand-50/40' : 'hover:bg-slate-50/80'}
+                  >
+                    <td className="px-3 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        aria-label={`Select offer #${item.offerEntryNo} ${item.itemName}`}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            onAddOfferItem(item);
+                          } else {
+                            onRemoveOfferItem(item.offerItemId);
+                          }
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-500"
+                      />
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <div className="font-mono font-semibold text-slate-900">
+                        #{item.offerEntryNo}
+                        {item.offerNo && item.offerNo !== String(item.offerEntryNo)
+                          ? ` (${item.offerNo})`
+                          : ''}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {formatShortDate(item.offerDate)}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="font-medium text-slate-900">{item.itemName}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {[
+                          item.cut !== null ? `Cut: ${item.cut}` : null,
+                          item.shadeDet ? `Shade: ${item.shadeDet}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-slate-700 whitespace-nowrap">
+                      {item.orderedQty.toFixed(2)} {item.qtyType}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-slate-600 whitespace-nowrap">
+                      {item.billedQty.toFixed(2)} {item.qtyType}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                      <Badge tone="amber">
+                        {item.remainingQty.toFixed(2)} {item.qtyType}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-slate-800 whitespace-nowrap">
+                      ₹{item.rate.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {isSelected ? (
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="font-mono text-[11px] text-slate-700">
+                            Billing: <strong>{currentBillQty.toFixed(2)}</strong>
+                          </span>
+                          {afterSaveRemaining > 0 ? (
+                            <Badge tone="amber">
+                              {afterSaveRemaining.toFixed(2)} rem. next
+                            </Badge>
+                          ) : (
+                            <Badge tone="emerald">
+                              {isForceComplete ? 'Force Completed' : 'Full Completed'}
+                            </Badge>
+                          )}
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-700 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={isForceComplete}
+                              onChange={(e) =>
+                                onToggleForceCompleteInInvoice(item.offerItemId, e.target.checked)
+                              }
+                              className="h-3.5 w-3.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500"
+                            />
+                            Force Complete
+                          </label>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Not added to invoice</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {isSelected ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon="remove_circle_outline"
+                            onClick={() => onRemoveOfferItem(item.offerItemId)}
+                          >
+                            Remove
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            icon="add_shopping_cart"
+                            onClick={() => onAddOfferItem(item)}
+                          >
+                            Add
+                          </Button>
+                        )}
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          icon="task_alt"
+                          disabled={forcingId === item.offerItemId}
+                          onClick={() => void handleDirectForceComplete(item)}
+                        >
+                          {forcingId === item.offerItemId ? '...' : 'Force Complete'}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {showCompleted &&
+                completedItems.map((item) => (
+                  <tr key={`done-${item.offerItemId}`} className="bg-slate-50/70 text-slate-500">
+                    <td className="px-3 py-2 text-center">
+                      <span className="material-symbols-rounded text-[16px] text-emerald-600">
+                        check_circle
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 font-mono">
+                      #{item.offerEntryNo} ({formatShortDate(item.offerDate)})
+                    </td>
+                    <td className="px-3 py-2">{item.itemName}</td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {item.orderedQty.toFixed(2)} {item.qtyType}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {item.billedQty.toFixed(2)} {item.qtyType}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">0.00 {item.qtyType}</td>
+                    <td className="px-3 py-2 text-right font-mono">₹{item.rate.toFixed(2)}</td>
+                    <td className="px-3 py-2" colSpan={2}>
+                      <Badge tone="emerald">
+                        {item.isCleared ? 'Force Completed' : 'Completed'}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+};

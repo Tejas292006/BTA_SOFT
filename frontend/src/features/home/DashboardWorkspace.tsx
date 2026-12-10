@@ -3,6 +3,11 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { COMMAND_PALETTE_ITEMS, ScreenId } from '../../config/navigation';
+import {
+  fetchWorkspaceContext,
+  getCachedWorkspaceContext,
+  subscribeWorkspaceContext,
+} from '../../lib/workspaceStore';
 
 interface DashboardWorkspaceProps {
   onNavigate: (screen: ScreenId) => void;
@@ -35,7 +40,7 @@ const MODULE_CARDS: Array<{
     icon: 'receipt_long',
     shortcut: 'Ctrl+F',
     accentClass: 'bg-teal-50 text-teal-700',
-    badgeText: '₹2,332.00 Draft',
+    badgeText: 'Next Entry #1',
   },
   {
     id: 'payment-advise',
@@ -71,21 +76,21 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   onOpenPalette,
   onStatusToast,
 }) => {
-  const [nextOfferEntryNo, setNextOfferEntryNo] = useState<number | null>(null);
+  const initialCache = getCachedWorkspaceContext();
+  const [nextOfferEntryNo, setNextOfferEntryNo] = useState<number | null>(
+    initialCache?.nextOfferEntryNo ?? null,
+  );
+  const [nextInvoiceEntryNo, setNextInvoiceEntryNo] = useState<number | null>(
+    initialCache?.nextInvoiceEntryNo ?? null,
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/finish-offers/next-entry-no')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data && typeof data.nextEntryNo === 'number') {
-          setNextOfferEntryNo(data.nextEntryNo);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    const unsubscribe = subscribeWorkspaceContext((data) => {
+      setNextOfferEntryNo(data.nextOfferEntryNo);
+      setNextInvoiceEntryNo(data.nextInvoiceEntryNo);
+    });
+    void fetchWorkspaceContext().catch(() => {});
+    return unsubscribe;
   }, []);
 
   const quickMasters = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Masters').slice(0, 6);
@@ -173,6 +178,8 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                 <Badge tone="neutral">
                   {mod.id === 'finish-offer' && nextOfferEntryNo !== null
                     ? `Next Entry #${nextOfferEntryNo}`
+                    : mod.id === 'finish-sales-invoice' && nextInvoiceEntryNo !== null
+                    ? `Next Entry #${nextInvoiceEntryNo}`
                     : mod.badgeText}
                 </Badge>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:translate-x-0.5 transition-transform">

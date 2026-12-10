@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/shell/AppShell';
 import { ScreenId } from './config/navigation';
 import { FinishOfferWindow } from './features/finish-offer/FinishOfferWindow';
@@ -7,11 +7,16 @@ import { GoodsReturnAdviseWindow } from './features/goods-return-advise/GoodsRet
 import { DashboardWorkspace } from './features/home/DashboardWorkspace';
 import { PaymentAdviseWindow } from './features/payment-advise/PaymentAdviseWindow';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { fetchWorkspaceContext } from './lib/workspaceStore';
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchWorkspaceContext().catch(() => {});
+  }, []);
 
   const handleNavigate = useCallback((screen: ScreenId) => {
     setActiveScreen(screen);

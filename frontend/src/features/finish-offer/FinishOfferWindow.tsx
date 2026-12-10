@@ -6,6 +6,18 @@ import { DataTable, TableColumn } from '../../components/ui/DataTable';
 import { ComboboxOption, EditableCombobox } from '../../components/ui/EditableCombobox';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import {
+  applyCreatedMasterToCache,
+  BrokerOption,
+  fetchWorkspaceContext,
+  getCachedWorkspaceContext,
+  getLocalTodayIso,
+  PartyOption,
+  SupplierOption,
+  TransportOption,
+  updateCachedEntryNumbers,
+  WorkspaceDefaults,
+} from '../../lib/workspaceStore';
 import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from './QuickMasterModal';
 import { SavedOfferDto, SavedOffersModal } from './SavedOffersModal';
 
@@ -22,44 +34,6 @@ interface FinishOfferRow {
   cancelQty: string;
   remark: string;
   clear: string;
-}
-
-interface PartyOption {
-  id: string;
-  name: string;
-  city: string | null;
-  defaultTransportId: string | null;
-  defaultAgentId: string | null;
-}
-
-interface SupplierOption {
-  id: string;
-  name: string;
-  city: string | null;
-  defaultSuppAgentId: string | null;
-}
-
-interface TransportOption {
-  id: string;
-  name: string;
-  city: string | null;
-}
-
-interface BrokerOption {
-  id: string;
-  name: string;
-  role: 'AGENT' | 'SUPP_AGENT' | 'SUB_AGENT' | 'SALESMAN';
-  city: string | null;
-}
-
-interface ContextDefaults {
-  transportId: string;
-  transportName: string;
-  agentId: string;
-  agentName: string;
-  subAgentId: string;
-  subAgentName: string;
-  despatch: string;
 }
 
 interface FinishOfferWindowProps {
@@ -83,14 +57,6 @@ const COLUMNS: TableColumn<FinishOfferRow>[] = [
   { key: 'clear', header: 'Clear', widthClass: 'w-20', options: ['NO', 'YES'] },
 ];
 
-const getLocalTodayIso = (): string => {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
-
 const createEmptyRow = (index: number): FinishOfferRow => ({
   id: `offer-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
@@ -110,52 +76,57 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   onClose,
   onStatusToast,
 }) => {
-  const [parties, setParties] = useState<PartyOption[]>([]);
-  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
-  const [transports, setTransports] = useState<TransportOption[]>([]);
-  const [brokers, setBrokers] = useState<BrokerOption[]>([]);
-  const [cities, setCities] = useState<string[]>(['AHMDABAD']);
-  const [defaults, setDefaults] = useState<ContextDefaults>({
-    transportId: '',
-    transportName: 'DEFAULT TRANSPORT',
-    agentId: '',
-    agentName: 'DEFAULT AGENT',
-    subAgentId: '',
-    subAgentName: 'DEFAULT AGENT',
-    despatch: 'AHMDABAD',
-  });
+  const initialCache = getCachedWorkspaceContext();
+
+  const [parties, setParties] = useState<PartyOption[]>(() => initialCache?.parties ?? []);
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>(() => initialCache?.suppliers ?? []);
+  const [transports, setTransports] = useState<TransportOption[]>(() => initialCache?.transports ?? []);
+  const [brokers, setBrokers] = useState<BrokerOption[]>(() => initialCache?.brokers ?? []);
+  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? ['AHMDABAD']);
+  const [defaults, setDefaults] = useState<WorkspaceDefaults>(
+    () =>
+      initialCache?.defaults ?? {
+        transportId: '',
+        transportName: 'DEFAULT TRANSPORT',
+        agentId: '',
+        agentName: 'DEFAULT AGENT',
+        subAgentId: '',
+        subAgentName: 'DEFAULT AGENT',
+        despatch: 'AHMDABAD',
+      },
+  );
 
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
-  const [isLoadingContext, setIsLoadingContext] = useState(true);
+  const [isLoadingContext, setIsLoadingContext] = useState(!initialCache);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
   const [isSavedOffersOpen, setIsSavedOffersOpen] = useState(false);
 
-  const [form, setForm] = useState({
-    entryNo: '1',
+  const [form, setForm] = useState(() => ({
+    entryNo: String(initialCache?.nextOfferEntryNo ?? 1),
     offerNo: '',
-    offerDate: getLocalTodayIso(),
+    offerDate: initialCache?.serverDate ?? getLocalTodayIso(),
     suppOfNo: '',
     agentOfNo: '',
     partyId: '',
     supplierId: '',
     suppAgentId: '',
     suppAgentName: '',
-    transportId: '',
-    transportName: 'DEFAULT TRANSPORT',
-    despatch: 'AHMDABAD',
-    agentId: '',
-    agentName: 'DEFAULT AGENT',
-    subAgentId: '',
-    subAgentName: 'DEFAULT AGENT',
+    transportId: initialCache?.defaults.transportId ?? '',
+    transportName: initialCache?.defaults.transportName ?? 'DEFAULT TRANSPORT',
+    despatch: initialCache?.defaults.despatch ?? 'AHMDABAD',
+    agentId: initialCache?.defaults.agentId ?? '',
+    agentName: initialCache?.defaults.agentName ?? 'DEFAULT AGENT',
+    subAgentId: initialCache?.defaults.subAgentId ?? '',
+    subAgentName: initialCache?.defaults.subAgentName ?? 'DEFAULT AGENT',
     salesManId: '',
     salesManName: '',
     remarks: '',
     caseId: '',
     shadeDetail: '',
-  });
+  }));
 
   const [terms, setTerms] = useState<string[]>(DEFAULT_TERMS);
   const [rows, setRows] = useState<FinishOfferRow[]>(() => [createEmptyRow(1)]);
@@ -165,7 +136,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     (
       nextEntryNo: number,
       offerDate: string,
-      resolvedDefaults: ContextDefaults,
+      resolvedDefaults: WorkspaceDefaults,
     ) => {
       const firstRow = createEmptyRow(1);
       setEditingOfferId(null);
@@ -201,42 +172,22 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   );
 
   const loadFinishOfferContext = useCallback(
-    async (resetForm: boolean) => {
-      setIsLoadingContext(true);
+    async (resetForm: boolean, forceRefresh = true) => {
+      if (!getCachedWorkspaceContext()) {
+        setIsLoadingContext(true);
+      }
       try {
-        const res = await fetch('/api/masters/finish-offer-context');
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error || 'Failed to load Finish Offer masters.');
-        }
+        const data = await fetchWorkspaceContext(forceRefresh);
 
-        const loadedDefaults: ContextDefaults = {
-          transportId: data.defaults?.transportId ?? '',
-          transportName: data.defaults?.transportName ?? 'DEFAULT TRANSPORT',
-          agentId: data.defaults?.agentId ?? '',
-          agentName: data.defaults?.agentName ?? 'DEFAULT AGENT',
-          subAgentId: data.defaults?.subAgentId ?? '',
-          subAgentName: data.defaults?.subAgentName ?? 'DEFAULT AGENT',
-          despatch: data.defaults?.despatch ?? 'AHMDABAD',
-        };
-
-        setParties(data.parties ?? []);
-        setSuppliers(data.suppliers ?? []);
-        setTransports(data.transports ?? []);
-        setBrokers(data.brokers ?? []);
-        setCities(
-          Array.isArray(data.cities) && data.cities.length > 0
-            ? data.cities
-            : [loadedDefaults.despatch],
-        );
-        setDefaults(loadedDefaults);
+        setParties(data.parties);
+        setSuppliers(data.suppliers);
+        setTransports(data.transports);
+        setBrokers(data.brokers);
+        setCities(data.cities);
+        setDefaults(data.defaults);
 
         if (resetForm) {
-          applyNewEntryForm(
-            Number(data.nextEntryNo) || 1,
-            data.serverDate || getLocalTodayIso(),
-            loadedDefaults,
-          );
+          applyNewEntryForm(data.nextOfferEntryNo, data.serverDate, data.defaults);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unable to connect to backend API.';
@@ -250,7 +201,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   );
 
   useEffect(() => {
-    void loadFinishOfferContext(true);
+    void loadFinishOfferContext(true, !getCachedWorkspaceContext());
   }, [loadFinishOfferContext]);
 
   const totals = useMemo(() => {
@@ -385,6 +336,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   };
 
   const handleMasterCreated = (kind: MasterEntityKind, record: CreatedMasterRecord) => {
+    applyCreatedMasterToCache(kind, record);
     const cityUpper = record.city ? record.city.toUpperCase() : null;
     if (cityUpper) {
       setCities((prev) =>
@@ -912,6 +864,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         onSelectOffer={handleLoadSavedOffer}
         onDeletedOffer={(nextEntryNo, deletedEntryNo) => {
           onStatusToast(`Deleted Finish Offer #${deletedEntryNo}.`);
+          updateCachedEntryNumbers({ nextOfferEntryNo: nextEntryNo });
           if (editingOfferId) {
             void loadFinishOfferContext(true);
           } else {

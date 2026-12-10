@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
-import { collectAvailableCities, getActiveContext, getNextFinishOfferEntryNo, getTodayIsoDate, } from '../lib/companyContext.js';
+import { getActiveContext, getTodayIsoDate, getWorkspaceSnapshot, invalidateWorkspaceCache, } from '../lib/companyContext.js';
 import { prisma } from '../lib/prisma.js';
 export const mastersRouter = Router();
 function cleanOptionalString(val) {
@@ -17,93 +17,47 @@ function handlePrismaError(err, res, next, entityLabel) {
     next(err);
 }
 /**
- * Combined context for Finish Offer initialization and refresh.
+ * Combined fast workspace context (shared by Finish Offer, Finish Sales Invoice, and Dashboard).
+ */
+mastersRouter.get('/workspace-context', async (_req, res, next) => {
+    try {
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({
+            ...snapshot,
+            nextEntryNo: snapshot.nextOfferEntryNo,
+            serverDate: getTodayIsoDate(),
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+/**
+ * Backwards-compatible alias for Finish Offer initialization and refresh.
  */
 mastersRouter.get('/finish-offer-context', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const [nextEntryNo, parties, suppliers, transports, brokers, cities] = await Promise.all([
-            getNextFinishOfferEntryNo(ctx.companyId, ctx.financialYearId),
-            prisma.party.findMany({
-                where: { companyId: ctx.companyId, isActive: true },
-                orderBy: { name: 'asc' },
-                select: {
-                    id: true,
-                    code: true,
-                    name: true,
-                    city: true,
-                    phone: true,
-                    gstin: true,
-                    defaultTransportId: true,
-                    defaultAgentId: true,
-                },
-            }),
-            prisma.supplier.findMany({
-                where: { companyId: ctx.companyId, isActive: true },
-                orderBy: { name: 'asc' },
-                select: {
-                    id: true,
-                    code: true,
-                    name: true,
-                    city: true,
-                    phone: true,
-                    gstin: true,
-                    defaultSuppAgentId: true,
-                },
-            }),
-            prisma.transport.findMany({
-                where: { companyId: ctx.companyId, isActive: true },
-                orderBy: { name: 'asc' },
-                select: {
-                    id: true,
-                    name: true,
-                    city: true,
-                    phone: true,
-                    lrPrefix: true,
-                },
-            }),
-            prisma.broker.findMany({
-                where: { companyId: ctx.companyId, isActive: true },
-                orderBy: { name: 'asc' },
-                select: {
-                    id: true,
-                    name: true,
-                    role: true,
-                    city: true,
-                    phone: true,
-                },
-            }),
-            collectAvailableCities(ctx.companyId),
-        ]);
-        const defaultTransport = transports.find((t) => t.name.toUpperCase() === 'DEFAULT TRANSPORT') ?? transports[0] ?? null;
-        const defaultAgent = brokers.find((b) => b.role === 'AGENT' && b.name.toUpperCase() === 'DEFAULT AGENT') ??
-            brokers.find((b) => b.role === 'AGENT') ??
-            null;
-        const defaultSubAgent = brokers.find((b) => b.role === 'SUB_AGENT' && b.name.toUpperCase() === 'DEFAULT AGENT') ??
-            brokers.find((b) => b.role === 'SUB_AGENT') ??
-            defaultAgent;
-        const defaultCity = cities.find((c) => c === 'AHMDABAD') ?? cities[0] ?? 'AHMDABAD';
+        const snapshot = await getWorkspaceSnapshot();
         res.json({
-            companyId: ctx.companyId,
-            companyName: ctx.companyName,
-            financialYearId: ctx.financialYearId,
-            financialYearLabel: ctx.financialYearLabel,
-            nextEntryNo,
+            ...snapshot,
+            nextEntryNo: snapshot.nextOfferEntryNo,
             serverDate: getTodayIsoDate(),
-            parties,
-            suppliers,
-            transports,
-            brokers,
-            cities,
-            defaults: {
-                transportId: defaultTransport?.id ?? '',
-                transportName: defaultTransport?.name ?? 'DEFAULT TRANSPORT',
-                agentId: defaultAgent?.id ?? '',
-                agentName: defaultAgent?.name ?? 'DEFAULT AGENT',
-                subAgentId: defaultSubAgent?.id ?? '',
-                subAgentName: defaultSubAgent?.name ?? 'DEFAULT AGENT',
-                despatch: defaultCity,
-            },
+        });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+/**
+ * Combined context for Finish Sales Invoice initialization and refresh.
+ */
+mastersRouter.get('/finish-sales-invoice-context', async (_req, res, next) => {
+    try {
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({
+            ...snapshot,
+            nextEntryNo: snapshot.nextInvoiceEntryNo,
+            serverDate: getTodayIsoDate(),
         });
     }
     catch (err) {
@@ -115,12 +69,8 @@ mastersRouter.get('/finish-offer-context', async (_req, res, next) => {
 // ---------------------------------------------------------------------------
 mastersRouter.get('/parties', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const items = await prisma.party.findMany({
-            where: { companyId: ctx.companyId, isActive: true },
-            orderBy: { name: 'asc' },
-        });
-        res.json({ items });
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ items: snapshot.parties });
     }
     catch (err) {
         next(err);
@@ -156,6 +106,7 @@ mastersRouter.post('/parties', async (req, res, next) => {
                 defaultAgentId: cleanOptionalString(body.defaultAgentId),
             },
         });
+        invalidateWorkspaceCache();
         res.status(201).json({ item: created });
     }
     catch (err) {
@@ -167,12 +118,8 @@ mastersRouter.post('/parties', async (req, res, next) => {
 // ---------------------------------------------------------------------------
 mastersRouter.get('/suppliers', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const items = await prisma.supplier.findMany({
-            where: { companyId: ctx.companyId, isActive: true },
-            orderBy: { name: 'asc' },
-        });
-        res.json({ items });
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ items: snapshot.suppliers });
     }
     catch (err) {
         next(err);
@@ -203,6 +150,7 @@ mastersRouter.post('/suppliers', async (req, res, next) => {
                 defaultSuppAgentId: cleanOptionalString(body.defaultSuppAgentId),
             },
         });
+        invalidateWorkspaceCache();
         res.status(201).json({ item: created });
     }
     catch (err) {
@@ -214,12 +162,8 @@ mastersRouter.post('/suppliers', async (req, res, next) => {
 // ---------------------------------------------------------------------------
 mastersRouter.get('/transports', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const items = await prisma.transport.findMany({
-            where: { companyId: ctx.companyId, isActive: true },
-            orderBy: { name: 'asc' },
-        });
-        res.json({ items });
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ items: snapshot.transports });
     }
     catch (err) {
         next(err);
@@ -244,6 +188,7 @@ mastersRouter.post('/transports', async (req, res, next) => {
                 lrPrefix: cleanOptionalString(body.lrPrefix),
             },
         });
+        invalidateWorkspaceCache();
         res.status(201).json({ item: created });
     }
     catch (err) {
@@ -255,12 +200,8 @@ mastersRouter.post('/transports', async (req, res, next) => {
 // ---------------------------------------------------------------------------
 mastersRouter.get('/brokers', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const items = await prisma.broker.findMany({
-            where: { companyId: ctx.companyId, isActive: true },
-            orderBy: { name: 'asc' },
-        });
-        res.json({ items });
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ items: snapshot.brokers });
     }
     catch (err) {
         next(err);
@@ -289,6 +230,7 @@ mastersRouter.post('/brokers', async (req, res, next) => {
                 phone: cleanOptionalString(body.phone),
             },
         });
+        invalidateWorkspaceCache();
         res.status(201).json({ item: created });
     }
     catch (err) {
@@ -297,9 +239,8 @@ mastersRouter.post('/brokers', async (req, res, next) => {
 });
 mastersRouter.get('/cities', async (_req, res, next) => {
     try {
-        const ctx = await getActiveContext();
-        const cities = await collectAvailableCities(ctx.companyId);
-        res.json({ items: cities });
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ items: snapshot.cities });
     }
     catch (err) {
         next(err);

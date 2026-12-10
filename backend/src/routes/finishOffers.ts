@@ -1,11 +1,22 @@
-import { BrokerRole, UnitType } from '@prisma/client';
+import { UnitType } from '@prisma/client';
 import { NextFunction, Request, Response, Router } from 'express';
 import {
   getActiveContext,
   getNextFinishOfferEntryNo,
   getTodayIsoDate,
+  getWorkspaceSnapshot,
+  invalidateWorkspaceCache,
   parseOfferDate,
 } from '../lib/companyContext.js';
+import {
+  cleanStr,
+  resolveBrokerId,
+  resolveTransportId,
+  toNullableNumber,
+  toNumber,
+  toUnitType,
+} from '../lib/masterResolvers.js';
+import { computeOfferItemBalance, recomputeOfferStatuses } from '../lib/offerStatus.js';
 import { prisma } from '../lib/prisma.js';
 
 export const finishOffersRouter = Router();
@@ -26,91 +37,7 @@ function paramStr(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
 
-function cleanStr(val: unknown): string | null {
-  if (typeof val !== 'string') return null;
-  const trimmed = val.trim();
-  return trimmed ? trimmed : null;
-}
-
-function toNumber(val: unknown, fallback = 0): number {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (typeof val === 'string') {
-    const parsed = Number.parseFloat(val.trim());
-    return Number.isFinite(parsed) ? parsed : fallback;
-  }
-  return fallback;
-}
-
-function toNullableNumber(val: unknown): number | null {
-  if (val === null || val === undefined || val === '') return null;
-  const parsed = Number.parseFloat(String(val).trim());
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function toUnitType(val: unknown): UnitType {
-  const upper = typeof val === 'string' ? val.trim().toUpperCase() : 'MTR';
-  if (upper === 'PCS' || upper === 'KGS') return upper;
-  return 'MTR';
-}
-
-async function resolveTransportId(
-  companyId: string,
-  transportId: unknown,
-  transportName: unknown,
-): Promise<string | null> {
-  const cleanId = cleanStr(transportId);
-  const cleanName = cleanStr(transportName)?.toUpperCase() ?? null;
-
-  if (cleanId) {
-    const existing = await prisma.transport.findFirst({
-      where: { id: cleanId, companyId },
-      select: { id: true, name: true },
-    });
-    if (existing && (!cleanName || existing.name.toUpperCase() === cleanName)) {
-      return existing.id;
-    }
-  }
-
-  if (!cleanName) return null;
-
-  const upserted = await prisma.transport.upsert({
-    where: { companyId_name: { companyId, name: cleanName } },
-    update: {},
-    create: { companyId, name: cleanName },
-    select: { id: true },
-  });
-  return upserted.id;
-}
-
-async function resolveBrokerId(
-  companyId: string,
-  role: BrokerRole,
-  brokerId: unknown,
-  brokerName: unknown,
-): Promise<string | null> {
-  const cleanId = cleanStr(brokerId);
-  const cleanName = cleanStr(brokerName)?.toUpperCase() ?? null;
-
-  if (cleanId) {
-    const existing = await prisma.broker.findFirst({
-      where: { id: cleanId, companyId },
-      select: { id: true, name: true },
-    });
-    if (existing && (!cleanName || existing.name.toUpperCase() === cleanName)) {
-      return existing.id;
-    }
-  }
-
-  if (!cleanName) return null;
-
-  const upserted = await prisma.broker.upsert({
-    where: { companyId_name_role: { companyId, name: cleanName, role } },
-    update: {},
-    create: { companyId, name: cleanName, role },
-    select: { id: true },
-  });
-  return upserted.id;
-}
+// Shared cleanStr / number / master resolvers imported from ../lib/masterResolvers.js
 
 interface NormalizedItemInput {
   sno: number;
@@ -221,9 +148,149 @@ finishOffersRouter.get('/', async (_req, res, next) => {
 
 finishOffersRouter.get('/next-entry-no', async (_req, res, next) => {
   try {
+    const snapshot = await getWorkspaceSnapshot();
+    res.json({ nextEntryNo: snapshot.nextOfferEntryNo, serverDate: getTodayIsoDate() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Lists pending (and completed) Finish Offer order items for a Party + Supplier pair,
+ * computing ordered, billed, and remaining quantities dynamically from linked invoices.
+ */
+finishOffersRouter.get('/pending', async (req: Request, res: Response, next: NextFunction) => {
+  try {
     const ctx = await getActiveContext();
-    const nextEntryNo = await getNextFinishOfferEntryNo(ctx.companyId, ctx.financialYearId);
-    res.json({ nextEntryNo, serverDate: getTodayIsoDate() });
+    const partyId = cleanStr(req.query.partyId);
+    const supplierId = cleanStr(req.query.supplierId);
+    const excludeInvoiceId = cleanStr(req.query.excludeInvoiceId);
+
+    if (!partyId || !supplierId) {
+      res.json({ items: [], completedItems: [] });
+      return;
+    }
+
+    const offers = await prisma.finishOffer.findMany({
+      where: {
+        companyId: ctx.companyId,
+        financialYearId: ctx.financialYearId,
+        partyId,
+        supplierId,
+        status: { not: 'CANCELLED' },
+      },
+      orderBy: [{ offerDate: 'asc' }, { entryNo: 'asc' }],
+      include: {
+        transport: { select: { id: true, name: true } },
+        agent: { select: { id: true, name: true } },
+        suppAgent: { select: { id: true, name: true } },
+        subAgent: { select: { id: true, name: true } },
+        salesMan: { select: { id: true, name: true } },
+        items: {
+          orderBy: { sno: 'asc' },
+          include: {
+            invoiceItems: {
+              where: excludeInvoiceId ? { invoiceId: { not: excludeInvoiceId } } : undefined,
+              select: {
+                id: true,
+                invoiceId: true,
+                pcs: true,
+                meters: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const pendingItems: Array<Record<string, unknown>> = [];
+    const completedItems: Array<Record<string, unknown>> = [];
+
+    for (const offer of offers) {
+      for (const item of offer.items) {
+        const bal = computeOfferItemBalance(item);
+        const dto = {
+          offerItemId: item.id,
+          offerId: offer.id,
+          offerEntryNo: offer.entryNo,
+          offerNo: offer.offerNo ?? String(offer.entryNo),
+          suppOfferNo: offer.suppOfferNo ?? '',
+          offerDate: offer.offerDate.toISOString().slice(0, 10),
+          caseIdNo: offer.caseIdNo ?? '',
+          despatch: offer.despatch ?? '',
+          transportId: offer.transportId ?? '',
+          transportName: offer.transport?.name ?? '',
+          agentId: offer.agentId ?? '',
+          agentName: offer.agent?.name ?? '',
+          suppAgentId: offer.suppAgentId ?? '',
+          suppAgentName: offer.suppAgent?.name ?? '',
+          subAgentId: offer.subAgentId ?? '',
+          subAgentName: offer.subAgent?.name ?? '',
+          salesManId: offer.salesManId ?? '',
+          salesManName: offer.salesMan?.name ?? '',
+          sno: item.sno,
+          itemName: item.itemName,
+          cut: item.cut !== null ? Number(item.cut) : null,
+          shadeDet: item.shadeDet ?? '',
+          pcs: Number(item.pcs),
+          qtyType: item.qtyType,
+          rate: Number(item.rate),
+          remark: item.remark ?? '',
+          isCleared: item.isCleared,
+          orderedQty: bal.orderedQty,
+          billedQty: bal.billedQty,
+          remainingQty: bal.remainingQty,
+          isCompleted: bal.isCompleted,
+        };
+
+        if (bal.isCompleted) {
+          completedItems.push(dto);
+        } else {
+          pendingItems.push(dto);
+        }
+      }
+    }
+
+    res.json({ items: pendingItems, completedItems });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Force-completes a FinishOfferItem so any leftover remaining quantity is closed out.
+ */
+finishOffersRouter.post('/items/:itemId/force-complete', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const itemId = paramStr(req.params.itemId);
+
+    const existing = await prisma.finishOfferItem.findFirst({
+      where: {
+        id: itemId,
+        offer: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+      },
+      select: { id: true, offerId: true },
+    });
+
+    if (!existing) {
+      res.status(404).json({ error: 'Finish Offer item not found.' });
+      return;
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.finishOfferItem.update({
+          where: { id: itemId },
+          data: { isCleared: true },
+        });
+        await recomputeOfferStatuses(tx, [existing.offerId]);
+      },
+      { timeout: 15000 },
+    );
+
+    invalidateWorkspaceCache();
+    res.json({ completed: true, itemId });
   } catch (err) {
     next(err);
   }
@@ -274,16 +341,19 @@ finishOffersRouter.post('/', async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    const [party, supplier] = await Promise.all([
-      prisma.party.findFirst({ where: { id: partyId, companyId: ctx.companyId }, select: { id: true } }),
-      prisma.supplier.findFirst({ where: { id: supplierId, companyId: ctx.companyId }, select: { id: true } }),
-    ]);
+    const snapshot = await getWorkspaceSnapshot();
+    const partyExists =
+      snapshot.parties.some((p) => p.id === partyId) ||
+      Boolean(await prisma.party.findFirst({ where: { id: partyId, companyId: ctx.companyId }, select: { id: true } }));
+    const supplierExists =
+      snapshot.suppliers.some((s) => s.id === supplierId) ||
+      Boolean(await prisma.supplier.findFirst({ where: { id: supplierId, companyId: ctx.companyId }, select: { id: true } }));
 
-    if (!party) {
+    if (!partyExists) {
       res.status(400).json({ error: 'Selected Party does not exist.' });
       return;
     }
-    if (!supplier) {
+    if (!supplierExists) {
       res.status(400).json({ error: 'Selected Supplier does not exist.' });
       return;
     }
@@ -339,8 +409,8 @@ finishOffersRouter.post('/', async (req: Request, res: Response, next: NextFunct
       { timeout: 15000 },
     );
 
-    const nextEntryNo = await getNextFinishOfferEntryNo(ctx.companyId, ctx.financialYearId);
-    res.status(201).json({ item: created, nextEntryNo });
+    invalidateWorkspaceCache();
+    res.status(201).json({ item: created, nextEntryNo: created.entryNo + 1 });
   } catch (err) {
     next(err);
   }
@@ -426,6 +496,7 @@ finishOffersRouter.put('/:id', async (req: Request, res: Response, next: NextFun
       { timeout: 15000 },
     );
 
+    invalidateWorkspaceCache();
     const nextEntryNo = await getNextFinishOfferEntryNo(ctx.companyId, ctx.financialYearId);
     res.json({ item: updated, nextEntryNo });
   } catch (err) {
@@ -448,6 +519,7 @@ finishOffersRouter.delete('/:id', async (req: Request, res: Response, next: Next
     }
 
     await prisma.finishOffer.delete({ where: { id } });
+    invalidateWorkspaceCache();
     const nextEntryNo = await getNextFinishOfferEntryNo(ctx.companyId, ctx.financialYearId);
     res.json({ deleted: true, nextEntryNo });
   } catch (err) {

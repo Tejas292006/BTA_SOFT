@@ -1,0 +1,506 @@
+import { Router } from 'express';
+import { getActiveContext, getNextFinishSalesInvoiceEntryNo, getTodayIsoDate, getWorkspaceSnapshot, invalidateWorkspaceCache, parseOfferDate, parseOptionalDate, } from '../lib/companyContext.js';
+import { cleanStr, resolveBrokerId, resolveTransportId, toNullableNumber, toNumber, toUnitType, } from '../lib/masterResolvers.js';
+import { recomputeOfferStatuses } from '../lib/offerStatus.js';
+import { prisma } from '../lib/prisma.js';
+export const finishSalesInvoicesRouter = Router();
+const INVOICE_INCLUDE = {
+    party: { select: { id: true, name: true, city: true } },
+    supplier: { select: { id: true, name: true, city: true } },
+    transport: { select: { id: true, name: true, city: true } },
+    agent: { select: { id: true, name: true, role: true } },
+    suppAgent: { select: { id: true, name: true, role: true } },
+    subAgent: { select: { id: true, name: true, role: true } },
+    salesMan: { select: { id: true, name: true, role: true } },
+    items: {
+        orderBy: { sno: 'asc' },
+        include: {
+            offerItem: {
+                select: { id: true, offerId: true, isCleared: true },
+            },
+        },
+    },
+    sundries: { orderBy: { sno: 'asc' } },
+};
+function paramStr(value) {
+    return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+}
+function toPaymentMode(val) {
+    const normalized = typeof val === 'string' ? val.trim().toUpperCase().replace('/', '_') : 'CREDIT';
+    if (normalized === 'CASH' ||
+        normalized === 'CHEQUE' ||
+        normalized === 'DD' ||
+        normalized === 'NEFT_RTGS' ||
+        normalized === 'UPI') {
+        return normalized;
+    }
+    return 'CREDIT';
+}
+function toSundryDirection(val) {
+    return String(val ?? 'ADD').trim().toUpperCase() === 'LESS' ? 'LESS' : 'ADD';
+}
+function toSundryCalcBy(val) {
+    const upper = String(val ?? 'AMOUNT').trim().toUpperCase();
+    return upper.startsWith('PER') ? 'PER' : 'AMOUNT';
+}
+function toSundryCalcOn(val) {
+    const upper = String(val ?? 'MANUAL').trim().toUpperCase().replace(/\s+/g, '_');
+    if (upper === 'GROSS_VALUE')
+        return 'GROSS_VALUE';
+    if (upper === 'NET_VALUE')
+        return 'NET_VALUE';
+    return 'MANUAL';
+}
+async function normalizeInvoiceItems(companyId, rawItems) {
+    if (!Array.isArray(rawItems)) {
+        return {
+            items: [],
+            totalPcs: 0,
+            totalMeters: 0,
+            grossAmount: 0,
+            forceCompleteOfferItemIds: [],
+            unforceOfferItemIds: [],
+            affectedOfferIds: [],
+        };
+    }
+    const validRows = rawItems.filter((r) => Boolean(r &&
+        typeof r === 'object' &&
+        typeof r.itemName === 'string' &&
+        r.itemName.trim() !== ''));
+    const uniqueNames = Array.from(new Set(validRows.map((r) => String(r.itemName).trim())));
+    const requestedOfferItemIds = Array.from(new Set(validRows.map((r) => cleanStr(r.offerItemId)).filter((id) => Boolean(id))));
+    const [matchedItems, matchedOfferItems] = await Promise.all([
+        uniqueNames.length > 0
+            ? prisma.item.findMany({
+                where: {
+                    companyId,
+                    OR: uniqueNames.map((name) => ({ name: { equals: name, mode: 'insensitive' } })),
+                },
+                select: { id: true, name: true },
+            })
+            : Promise.resolve([]),
+        requestedOfferItemIds.length > 0
+            ? prisma.finishOfferItem.findMany({
+                where: { id: { in: requestedOfferItemIds }, offer: { companyId } },
+                select: { id: true, offerId: true },
+            })
+            : Promise.resolve([]),
+    ]);
+    const itemByLowerName = new Map(matchedItems.map((m) => [m.name.toLowerCase(), m.id]));
+    const offerIdByOfferItemId = new Map(matchedOfferItems.map((o) => [o.id, o.offerId]));
+    const items = [];
+    const forceCompleteSet = new Set();
+    const unforceSet = new Set();
+    const affectedOfferSet = new Set();
+    let totalPcs = 0;
+    let totalMeters = 0;
+    let grossAmount = 0;
+    for (let i = 0; i < validRows.length; i += 1) {
+        const row = validRows[i];
+        const itemName = String(row.itemName).trim();
+        const pcs = toNumber(row.pcs, 0);
+        const meters = toNumber(row.meters, 0);
+        const rate = toNumber(row.rate, 0);
+        const rateOn = toUnitType(row.rateOn ?? row.rtOn);
+        const cdPercent = toNumber(row.cdPercent, 0);
+        const computedAmt = row.amount !== undefined && row.amount !== ''
+            ? toNumber(row.amount, 0)
+            : (rateOn === 'PCS' ? pcs : meters) * rate * (1 - cdPercent / 100);
+        totalPcs += pcs;
+        totalMeters += meters;
+        grossAmount += computedAmt;
+        const rawOfferItemId = cleanStr(row.offerItemId);
+        const validOfferItemId = rawOfferItemId && offerIdByOfferItemId.has(rawOfferItemId) ? rawOfferItemId : null;
+        if (validOfferItemId) {
+            const parentOfferId = offerIdByOfferItemId.get(validOfferItemId);
+            if (parentOfferId)
+                affectedOfferSet.add(parentOfferId);
+            const fc = row.forceComplete;
+            const isForce = fc === true || String(fc ?? '').trim().toUpperCase() === 'YES';
+            if (isForce) {
+                forceCompleteSet.add(validOfferItemId);
+            }
+            else if (fc === false || String(fc ?? '').trim().toUpperCase() === 'NO') {
+                unforceSet.add(validOfferItemId);
+            }
+        }
+        items.push({
+            sno: i + 1,
+            offerItemId: validOfferItemId,
+            offerNo: cleanStr(row.offerNo),
+            suppOffNo: cleanStr(row.suppOffNo ?? row.suppOffN),
+            caseNo: cleanStr(row.caseNo),
+            itemId: itemByLowerName.get(itemName.toLowerCase()) ?? null,
+            itemName,
+            descr: cleanStr(row.descr),
+            bales: toNullableNumber(row.bales),
+            cut: cleanStr(row.cut),
+            pcs,
+            meters,
+            rate,
+            rateOn,
+            cdPercent,
+            amount: Number(computedAmt.toFixed(2)),
+        });
+    }
+    return {
+        items,
+        totalPcs: Number(totalPcs.toFixed(2)),
+        totalMeters: Number(totalMeters.toFixed(2)),
+        grossAmount: Number(grossAmount.toFixed(2)),
+        forceCompleteOfferItemIds: Array.from(forceCompleteSet),
+        unforceOfferItemIds: Array.from(unforceSet).filter((id) => !forceCompleteSet.has(id)),
+        affectedOfferIds: Array.from(affectedOfferSet),
+    };
+}
+function normalizeSundries(rawSundries) {
+    if (!Array.isArray(rawSundries)) {
+        return { sundries: [], sundryDelta: 0 };
+    }
+    const sundries = [];
+    let sundryDelta = 0;
+    for (let i = 0; i < rawSundries.length; i += 1) {
+        const row = rawSundries[i];
+        if (!row || typeof row !== 'object')
+            continue;
+        const r = row;
+        const sundryName = cleanStr(r.sundryName);
+        if (!sundryName)
+            continue;
+        const addLess = toSundryDirection(r.addLess);
+        const calcBy = toSundryCalcBy(r.calcBy);
+        const calcOn = toSundryCalcOn(r.calcOn);
+        const rateOrAmt = toNumber(r.rateOrAmt ?? r.rateAmt, 0);
+        const amount = Number(toNumber(r.amount, 0).toFixed(2));
+        sundryDelta += addLess === 'LESS' ? -amount : amount;
+        sundries.push({
+            sno: sundries.length + 1,
+            sundryName,
+            addLess,
+            calcBy,
+            calcOn,
+            rateOrAmt,
+            amount,
+        });
+    }
+    return { sundries, sundryDelta };
+}
+finishSalesInvoicesRouter.get('/', async (_req, res, next) => {
+    try {
+        const ctx = await getActiveContext();
+        const items = await prisma.finishSalesInvoice.findMany({
+            where: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+            orderBy: { entryNo: 'desc' },
+            include: INVOICE_INCLUDE,
+        });
+        res.json({ items });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+finishSalesInvoicesRouter.get('/next-entry-no', async (_req, res, next) => {
+    try {
+        const snapshot = await getWorkspaceSnapshot();
+        res.json({ nextEntryNo: snapshot.nextInvoiceEntryNo, serverDate: getTodayIsoDate() });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+finishSalesInvoicesRouter.get('/:id', async (req, res, next) => {
+    try {
+        const ctx = await getActiveContext();
+        const item = await prisma.finishSalesInvoice.findFirst({
+            where: {
+                id: paramStr(req.params.id),
+                companyId: ctx.companyId,
+                financialYearId: ctx.financialYearId,
+            },
+            include: INVOICE_INCLUDE,
+        });
+        if (!item) {
+            res.status(404).json({ error: 'Finish Sales Invoice not found.' });
+            return;
+        }
+        res.json({ item });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+finishSalesInvoicesRouter.post('/', async (req, res, next) => {
+    try {
+        const ctx = await getActiveContext();
+        const body = req.body ?? {};
+        const partyId = cleanStr(body.partyId);
+        const supplierId = cleanStr(body.supplierId);
+        if (!partyId) {
+            res.status(400).json({ error: 'Please select a Party Name.' });
+            return;
+        }
+        if (!supplierId) {
+            res.status(400).json({ error: 'Please select a Supplier Name.' });
+            return;
+        }
+        let billDate;
+        let lrDate;
+        let rcptDate;
+        try {
+            billDate = parseOfferDate(body.billDate);
+            lrDate = parseOptionalDate(body.lrDate);
+            rcptDate = parseOptionalDate(body.rcptDate);
+        }
+        catch (err) {
+            res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid date.' });
+            return;
+        }
+        const snapshot = await getWorkspaceSnapshot();
+        const partyExists = snapshot.parties.some((p) => p.id === partyId) ||
+            Boolean(await prisma.party.findFirst({ where: { id: partyId, companyId: ctx.companyId }, select: { id: true } }));
+        const supplierExists = snapshot.suppliers.some((s) => s.id === supplierId) ||
+            Boolean(await prisma.supplier.findFirst({ where: { id: supplierId, companyId: ctx.companyId }, select: { id: true } }));
+        if (!partyExists) {
+            res.status(400).json({ error: 'Selected Party does not exist.' });
+            return;
+        }
+        if (!supplierExists) {
+            res.status(400).json({ error: 'Selected Supplier does not exist.' });
+            return;
+        }
+        const [transportId, agentId, subAgentId, suppAgentId, salesManId, normalized] = await Promise.all([
+            resolveTransportId(ctx.companyId, body.transportId, body.transportName ?? body.transport),
+            resolveBrokerId(ctx.companyId, 'AGENT', body.agentId, body.agentName ?? body.agent),
+            resolveBrokerId(ctx.companyId, 'SUB_AGENT', body.subAgentId, body.subAgentName ?? body.subAgent),
+            resolveBrokerId(ctx.companyId, 'SUPP_AGENT', body.suppAgentId, body.suppAgentName ?? body.suppAgent),
+            resolveBrokerId(ctx.companyId, 'SALESMAN', body.salesManId, body.salesManName ?? body.salesMan),
+            normalizeInvoiceItems(ctx.companyId, body.items),
+        ]);
+        const { items, totalPcs, totalMeters, grossAmount, forceCompleteOfferItemIds, affectedOfferIds, } = normalized;
+        const { sundries, sundryDelta } = normalizeSundries(body.sundries);
+        const otherCommAmt = toNumber(body.otherCommAmt, 0);
+        const rawNet = grossAmount + sundryDelta + otherCommAmt;
+        const netAmount = Math.round(rawNet);
+        const roundOff = Number((netAmount - rawNet).toFixed(2));
+        const created = await prisma.$transaction(async (tx) => {
+            const agg = await tx.finishSalesInvoice.aggregate({
+                where: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+                _max: { entryNo: true },
+            });
+            const entryNo = (agg._max.entryNo ?? 0) + 1;
+            const invoice = await tx.finishSalesInvoice.create({
+                data: {
+                    companyId: ctx.companyId,
+                    financialYearId: ctx.financialYearId,
+                    entryNo,
+                    billDate,
+                    suppBillNo: cleanStr(body.suppBillNo),
+                    partyId,
+                    supplierId,
+                    agentId,
+                    suppAgentId,
+                    subAgentId,
+                    salesManId,
+                    despatch: cleanStr(body.despatch)?.toUpperCase() ?? null,
+                    transportId,
+                    lrNo: cleanStr(body.lrNo),
+                    lrDate,
+                    lrThrough: cleanStr(body.lrThrough),
+                    totalBales: Math.max(0, Math.trunc(toNumber(body.totalBales, 0))),
+                    paymentMode: toPaymentMode(body.paymentMode ?? body.pymtMode),
+                    sideDays: Math.max(0, Math.trunc(toNumber(body.sideDays, 0))),
+                    sampleType: cleanStr(body.sampleType),
+                    rcptDate,
+                    remarks: cleanStr(body.remarks),
+                    totalPcs,
+                    totalMeters,
+                    grossAmount,
+                    otherCommRem: cleanStr(body.otherCommRem),
+                    otherCommAmt,
+                    roundOff,
+                    netAmount,
+                    balanceAmount: netAmount,
+                    items: items.length > 0 ? { create: items } : undefined,
+                    sundries: sundries.length > 0 ? { create: sundries } : undefined,
+                },
+                include: INVOICE_INCLUDE,
+            });
+            if (forceCompleteOfferItemIds.length > 0) {
+                await tx.finishOfferItem.updateMany({
+                    where: { id: { in: forceCompleteOfferItemIds } },
+                    data: { isCleared: true },
+                });
+            }
+            if (affectedOfferIds.length > 0) {
+                await recomputeOfferStatuses(tx, affectedOfferIds);
+            }
+            return invoice;
+        }, { timeout: 15000 });
+        invalidateWorkspaceCache();
+        res.status(201).json({ item: created, nextEntryNo: created.entryNo + 1 });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+finishSalesInvoicesRouter.put('/:id', async (req, res, next) => {
+    try {
+        const ctx = await getActiveContext();
+        const id = paramStr(req.params.id);
+        const body = req.body ?? {};
+        const partyId = cleanStr(body.partyId);
+        const supplierId = cleanStr(body.supplierId);
+        if (!partyId) {
+            res.status(400).json({ error: 'Please select a Party Name.' });
+            return;
+        }
+        if (!supplierId) {
+            res.status(400).json({ error: 'Please select a Supplier Name.' });
+            return;
+        }
+        let billDate;
+        let lrDate;
+        let rcptDate;
+        try {
+            billDate = parseOfferDate(body.billDate);
+            lrDate = parseOptionalDate(body.lrDate);
+            rcptDate = parseOptionalDate(body.rcptDate);
+        }
+        catch (err) {
+            res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid date.' });
+            return;
+        }
+        const existing = await prisma.finishSalesInvoice.findFirst({
+            where: { id, companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+            select: {
+                id: true,
+                paidAmount: true,
+                items: {
+                    select: {
+                        offerItem: { select: { offerId: true } },
+                    },
+                },
+            },
+        });
+        if (!existing) {
+            res.status(404).json({ error: 'Finish Sales Invoice not found.' });
+            return;
+        }
+        const [transportId, agentId, subAgentId, suppAgentId, salesManId, normalized] = await Promise.all([
+            resolveTransportId(ctx.companyId, body.transportId, body.transportName ?? body.transport),
+            resolveBrokerId(ctx.companyId, 'AGENT', body.agentId, body.agentName ?? body.agent),
+            resolveBrokerId(ctx.companyId, 'SUB_AGENT', body.subAgentId, body.subAgentName ?? body.subAgent),
+            resolveBrokerId(ctx.companyId, 'SUPP_AGENT', body.suppAgentId, body.suppAgentName ?? body.suppAgent),
+            resolveBrokerId(ctx.companyId, 'SALESMAN', body.salesManId, body.salesManName ?? body.salesMan),
+            normalizeInvoiceItems(ctx.companyId, body.items),
+        ]);
+        const { items, totalPcs, totalMeters, grossAmount, forceCompleteOfferItemIds, unforceOfferItemIds, affectedOfferIds, } = normalized;
+        const previousOfferIds = existing.items
+            .map((it) => it.offerItem?.offerId)
+            .filter((oid) => Boolean(oid));
+        const allAffectedOfferIds = Array.from(new Set([...previousOfferIds, ...affectedOfferIds]));
+        const { sundries, sundryDelta } = normalizeSundries(body.sundries);
+        const otherCommAmt = toNumber(body.otherCommAmt, 0);
+        const rawNet = grossAmount + sundryDelta + otherCommAmt;
+        const netAmount = Math.round(rawNet);
+        const roundOff = Number((netAmount - rawNet).toFixed(2));
+        const balanceAmount = Number((netAmount - Number(existing.paidAmount)).toFixed(2));
+        const updated = await prisma.$transaction(async (tx) => {
+            await tx.finishSalesInvoiceItem.deleteMany({ where: { invoiceId: id } });
+            await tx.finishSalesInvoiceSundry.deleteMany({ where: { invoiceId: id } });
+            const invoice = await tx.finishSalesInvoice.update({
+                where: { id },
+                data: {
+                    billDate,
+                    suppBillNo: cleanStr(body.suppBillNo),
+                    partyId,
+                    supplierId,
+                    agentId,
+                    suppAgentId,
+                    subAgentId,
+                    salesManId,
+                    despatch: cleanStr(body.despatch)?.toUpperCase() ?? null,
+                    transportId,
+                    lrNo: cleanStr(body.lrNo),
+                    lrDate,
+                    lrThrough: cleanStr(body.lrThrough),
+                    totalBales: Math.max(0, Math.trunc(toNumber(body.totalBales, 0))),
+                    paymentMode: toPaymentMode(body.paymentMode ?? body.pymtMode),
+                    sideDays: Math.max(0, Math.trunc(toNumber(body.sideDays, 0))),
+                    sampleType: cleanStr(body.sampleType),
+                    rcptDate,
+                    remarks: cleanStr(body.remarks),
+                    totalPcs,
+                    totalMeters,
+                    grossAmount,
+                    otherCommRem: cleanStr(body.otherCommRem),
+                    otherCommAmt,
+                    roundOff,
+                    netAmount,
+                    balanceAmount,
+                    items: items.length > 0 ? { create: items } : undefined,
+                    sundries: sundries.length > 0 ? { create: sundries } : undefined,
+                },
+                include: INVOICE_INCLUDE,
+            });
+            if (forceCompleteOfferItemIds.length > 0) {
+                await tx.finishOfferItem.updateMany({
+                    where: { id: { in: forceCompleteOfferItemIds } },
+                    data: { isCleared: true },
+                });
+            }
+            if (unforceOfferItemIds.length > 0) {
+                await tx.finishOfferItem.updateMany({
+                    where: { id: { in: unforceOfferItemIds } },
+                    data: { isCleared: false },
+                });
+            }
+            if (allAffectedOfferIds.length > 0) {
+                await recomputeOfferStatuses(tx, allAffectedOfferIds);
+            }
+            return invoice;
+        }, { timeout: 15000 });
+        invalidateWorkspaceCache();
+        const nextEntryNo = await getNextFinishSalesInvoiceEntryNo(ctx.companyId, ctx.financialYearId);
+        res.json({ item: updated, nextEntryNo });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+finishSalesInvoicesRouter.delete('/:id', async (req, res, next) => {
+    try {
+        const ctx = await getActiveContext();
+        const id = paramStr(req.params.id);
+        const existing = await prisma.finishSalesInvoice.findFirst({
+            where: { id, companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+            select: {
+                id: true,
+                items: {
+                    select: {
+                        offerItem: { select: { offerId: true } },
+                    },
+                },
+            },
+        });
+        if (!existing) {
+            res.status(404).json({ error: 'Finish Sales Invoice not found.' });
+            return;
+        }
+        const affectedOfferIds = existing.items
+            .map((it) => it.offerItem?.offerId)
+            .filter((oid) => Boolean(oid));
+        await prisma.$transaction(async (tx) => {
+            await tx.finishSalesInvoice.delete({ where: { id } });
+            if (affectedOfferIds.length > 0) {
+                await recomputeOfferStatuses(tx, affectedOfferIds);
+            }
+        }, { timeout: 15000 });
+        invalidateWorkspaceCache();
+        const nextEntryNo = await getNextFinishSalesInvoiceEntryNo(ctx.companyId, ctx.financialYearId);
+        res.json({ deleted: true, nextEntryNo });
+    }
+    catch (err) {
+        next(err);
+    }
+});
