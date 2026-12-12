@@ -1,4 +1,3 @@
-import { UnitType } from '@prisma/client';
 import { NextFunction, Request, Response, Router } from 'express';
 import {
   getActiveContext,
@@ -47,7 +46,7 @@ interface NormalizedItemInput {
   shadeDet: string | null;
   pcs: number;
   quantity: number;
-  qtyType: UnitType;
+  qtyType: string;
   rate: number;
   cancelQty: number;
   remark: string | null;

@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   COMMAND_PALETTE_ITEMS,
+  MASTER_NAV_ITEMS,
+  MasterTabId,
   PRIMARY_NAV_ITEMS,
   ScreenId,
 } from '../../config/navigation';
@@ -8,7 +10,7 @@ import {
 interface SidebarNavProps {
   activeScreen: ScreenId;
   collapsed: boolean;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
   onOpenPalette: () => void;
   onStatusToast: (message: string) => void;
 }
@@ -23,7 +25,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onOpenPalette,
   onStatusToast,
 }) => {
-  const quickMasters = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Masters').slice(0, 4);
+  const quickMasters = MASTER_NAV_ITEMS;
   const quickReports = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Reports & Utilities').slice(0, 3);
 
   return (
@@ -82,7 +84,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   key={item.id}
                   type="button"
                   title={collapsed ? item.label : undefined}
-                  onClick={() => item.targetScreen && onNavigate(item.targetScreen)}
+                  onClick={() => item.targetScreen && onNavigate(item.targetScreen, item.masterTab)}
                   className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all ${
                     isActive
                       ? 'bg-brand-700 text-white shadow-sm'
@@ -129,7 +131,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() =>
-                      onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
+                      item.targetScreen
+                        ? onNavigate(item.targetScreen, item.masterTab)
+                        : onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
                     }
                     className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:bg-slate-800/70 hover:text-slate-100 transition-colors"
                   >
@@ -157,7 +161,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() =>
-                      onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
+                      item.targetScreen
+                        ? onNavigate(item.targetScreen, item.masterTab)
+                        : onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
                     }
                     className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:bg-slate-800/70 hover:text-slate-100 transition-colors"
                   >

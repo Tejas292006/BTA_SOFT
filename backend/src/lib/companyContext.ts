@@ -1,4 +1,4 @@
-import { BrokerRole } from '@prisma/client';
+import { BrokerRole, ItemCategory, SundryCalcBy, SundryCalcOn, SundryDirection } from '@prisma/client';
 import { prisma } from './prisma.js';
 
 export interface ActiveCompanyContext {
@@ -8,13 +8,74 @@ export interface ActiveCompanyContext {
   financialYearLabel: string;
 }
 
+export interface MasterCityDto {
+  id: string;
+  name: string;
+  state: string | null;
+  pincode: string | null;
+}
+
+export interface MasterUnitDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+}
+
+export interface MasterPaymentModeDto {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface MasterSampleTypeDto {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface MasterSundryDto {
+  id: string;
+  name: string;
+  addLess: SundryDirection;
+  calcBy: SundryCalcBy;
+  calcOn: SundryCalcOn;
+  defaultRateOrAmt: number;
+  isDefault: boolean;
+}
+
+export interface MasterItemDto {
+  id: string;
+  code: string | null;
+  name: string;
+  category: ItemCategory;
+  hsnCode: string | null;
+  defaultCut: number | null;
+  defaultRate: number;
+  defaultRateOn: string;
+  gstPercent: number;
+  description: string | null;
+}
+
+export interface MasterNarrationDto {
+  id: string;
+  title: string;
+  body: string;
+  moduleHint: string | null;
+}
+
 export interface MasterPartyDto {
   id: string;
   code: string | null;
   name: string;
   city: string | null;
+  state: string | null;
+  address: string | null;
   phone: string | null;
+  email: string | null;
   gstin: string | null;
+  pan: string | null;
+  creditDays: number;
   defaultTransportId: string | null;
   defaultAgentId: string | null;
 }
@@ -24,8 +85,12 @@ export interface MasterSupplierDto {
   code: string | null;
   name: string;
   city: string | null;
+  state: string | null;
+  address: string | null;
   phone: string | null;
+  email: string | null;
   gstin: string | null;
+  pan: string | null;
   defaultSuppAgentId: string | null;
 }
 
@@ -41,6 +106,7 @@ export interface MasterBrokerDto {
   id: string;
   name: string;
   role: BrokerRole;
+  commPercent: number;
   city: string | null;
   phone: string | null;
 }
@@ -56,6 +122,13 @@ export interface WorkspaceSnapshot {
   suppliers: MasterSupplierDto[];
   transports: MasterTransportDto[];
   brokers: MasterBrokerDto[];
+  items: MasterItemDto[];
+  units: MasterUnitDto[];
+  paymentModes: MasterPaymentModeDto[];
+  sampleTypes: MasterSampleTypeDto[];
+  sundryMasters: MasterSundryDto[];
+  narrations: MasterNarrationDto[];
+  citiesList: MasterCityDto[];
   cities: string[];
   defaults: {
     transportId: string;
@@ -65,6 +138,8 @@ export interface WorkspaceSnapshot {
     subAgentId: string;
     subAgentName: string;
     despatch: string;
+    unitCode: string;
+    paymentMode: string;
   };
 }
 
@@ -142,7 +217,7 @@ export async function getActiveContext(): Promise<ActiveCompanyContext> {
 }
 
 /**
- * Returns the cached workspace snapshot (masters, cities, defaults, next entry numbers),
+ * Returns the cached workspace snapshot (all masters, defaults, and next entry numbers),
  * loading from Prisma in a single parallel batch when cold or invalidated.
  */
 export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
@@ -158,11 +233,14 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       parties,
       suppliers,
       transports,
-      brokers,
-      companyRow,
-      mills,
-      offerDespatches,
-      invoiceDespatches,
+      rawBrokers,
+      rawItems,
+      units,
+      paymentModes,
+      sampleTypes,
+      rawSundries,
+      narrations,
+      citiesList,
     ] = await Promise.all([
       prisma.finishOffer.aggregate({
         where: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
@@ -180,8 +258,13 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           code: true,
           name: true,
           city: true,
+          state: true,
+          address: true,
           phone: true,
+          email: true,
           gstin: true,
+          pan: true,
+          creditDays: true,
           defaultTransportId: true,
           defaultAgentId: true,
         },
@@ -194,8 +277,12 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           code: true,
           name: true,
           city: true,
+          state: true,
+          address: true,
           phone: true,
+          email: true,
           gstin: true,
+          pan: true,
           defaultSuppAgentId: true,
         },
       }),
@@ -217,52 +304,120 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           name: true,
           role: true,
+          commPercent: true,
           city: true,
           phone: true,
         },
       }),
-      prisma.company.findUnique({ where: { id: ctx.companyId }, select: { city: true } }),
-      prisma.millWeaver.findMany({ where: { companyId: ctx.companyId, isActive: true }, select: { city: true } }),
-      prisma.finishOffer.findMany({
-        where: { companyId: ctx.companyId, despatch: { not: null } },
-        select: { despatch: true },
-        distinct: ['despatch'],
+      prisma.item.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          category: true,
+          hsnCode: true,
+          defaultCut: true,
+          defaultRate: true,
+          defaultRateOn: true,
+          gstPercent: true,
+          description: true,
+        },
       }),
-      prisma.finishSalesInvoice.findMany({
-        where: { companyId: ctx.companyId, despatch: { not: null } },
-        select: { despatch: true },
-        distinct: ['despatch'],
+      prisma.unitMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { code: 'asc' },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          description: true,
+        },
+      }),
+      prisma.paymentModeMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+        },
+      }),
+      prisma.sampleTypeMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+        },
+      }),
+      prisma.sundryMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          addLess: true,
+          calcBy: true,
+          calcOn: true,
+          defaultRateOrAmt: true,
+          isDefault: true,
+        },
+      }),
+      prisma.narration.findMany({
+        where: { companyId: ctx.companyId },
+        orderBy: { title: 'asc' },
+        select: {
+          id: true,
+          title: true,
+          body: true,
+          moduleHint: true,
+        },
+      }),
+      prisma.city.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          state: true,
+          pincode: true,
+        },
       }),
     ]);
 
-    const citySet = new Set<string>();
-    const addCity = (raw: string | null | undefined) => {
-      const trimmed = raw?.trim();
-      if (trimmed) citySet.add(trimmed.toUpperCase());
-    };
+    const brokers: MasterBrokerDto[] = rawBrokers.map((b) => ({
+      ...b,
+      commPercent: Number(b.commPercent),
+    }));
 
-    addCity(companyRow?.city);
-    for (const p of parties) addCity(p.city);
-    for (const s of suppliers) addCity(s.city);
-    for (const t of transports) addCity(t.city);
-    for (const b of brokers) addCity(b.city);
-    for (const m of mills) addCity(m.city);
-    for (const o of offerDespatches) addCity(o.despatch);
-    for (const inv of invoiceDespatches) addCity(inv.despatch);
+    const items: MasterItemDto[] = rawItems.map((it) => ({
+      ...it,
+      defaultCut: it.defaultCut !== null ? Number(it.defaultCut) : null,
+      defaultRate: Number(it.defaultRate),
+      gstPercent: Number(it.gstPercent),
+    }));
 
-    const cities = Array.from(citySet).sort((a, b) => a.localeCompare(b));
+    const sundryMasters: MasterSundryDto[] = rawSundries.map((s) => ({
+      ...s,
+      defaultRateOrAmt: Number(s.defaultRateOrAmt),
+    }));
+
+    const cities = citiesList.map((c) => c.name);
 
     const defaultTransport =
-      transports.find((t) => t.name.toUpperCase() === 'DEFAULT TRANSPORT') ?? transports[0] ?? null;
+      transports.find((t) => t.name.toUpperCase() === 'DEFAULT TRANSPORT') ?? null;
     const defaultAgent =
-      brokers.find((b) => b.role === 'AGENT' && b.name.toUpperCase() === 'DEFAULT AGENT') ??
-      brokers.find((b) => b.role === 'AGENT') ??
-      null;
+      brokers.find((b) => b.role === 'AGENT' && b.name.toUpperCase() === 'DEFAULT AGENT') ?? null;
     const defaultSubAgent =
       brokers.find((b) => b.role === 'SUB_AGENT' && b.name.toUpperCase() === 'DEFAULT AGENT') ??
-      brokers.find((b) => b.role === 'SUB_AGENT') ??
       defaultAgent;
-    const defaultCity = cities.find((c) => c === 'AHMDABAD') ?? cities[0] ?? 'AHMDABAD';
+    const defaultCity = cities.find((c) => c === 'AHMDABAD') ?? '';
+    const defaultUnit = units.find((u) => u.code === 'MTR')?.code ?? units[0]?.code ?? '';
+    const defaultPaymentMode =
+      paymentModes.find((pm) => pm.name === 'CREDIT')?.name ?? paymentModes[0]?.name ?? '';
 
     cachedSnapshot = {
       companyId: ctx.companyId,
@@ -275,15 +430,24 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       suppliers,
       transports,
       brokers,
+      items,
+      units,
+      paymentModes,
+      sampleTypes,
+      sundryMasters,
+      narrations,
+      citiesList,
       cities,
       defaults: {
         transportId: defaultTransport?.id ?? '',
-        transportName: defaultTransport?.name ?? 'DEFAULT TRANSPORT',
+        transportName: defaultTransport?.name ?? '',
         agentId: defaultAgent?.id ?? '',
-        agentName: defaultAgent?.name ?? 'DEFAULT AGENT',
+        agentName: defaultAgent?.name ?? '',
         subAgentId: defaultSubAgent?.id ?? '',
-        subAgentName: defaultSubAgent?.name ?? 'DEFAULT AGENT',
+        subAgentName: defaultSubAgent?.name ?? '',
         despatch: defaultCity,
+        unitCode: defaultUnit,
+        paymentMode: defaultPaymentMode,
       },
     };
 
@@ -358,13 +522,11 @@ export function parseOfferDate(value: unknown): Date {
 
   const trimmed = value.trim();
 
-  // YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     const parsed = new Date(`${trimmed}T00:00:00.000Z`);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
 
-  // DD/MM/YYYY or DD-MM-YYYY
   const dmy = trimmed.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
   if (dmy) {
     const [, dd, mm, yyyy] = dmy;
@@ -389,7 +551,7 @@ export function parseOptionalDate(value: unknown): Date | null {
 }
 
 /**
- * Collects distinct non-empty city names from the workspace snapshot.
+ * Collects distinct city names strictly from City Master.
  */
 export async function collectAvailableCities(): Promise<string[]> {
   const snapshot = await getWorkspaceSnapshot();

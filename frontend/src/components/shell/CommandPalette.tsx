@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { COMMAND_PALETTE_ITEMS, NavEntryItem, ScreenId } from '../../config/navigation';
+import { COMMAND_PALETTE_ITEMS, MasterTabId, NavEntryItem, ScreenId } from '../../config/navigation';
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
   onStatusToast: (message: string) => void;
 }
 
@@ -43,7 +43,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const handleSelect = (item: NavEntryItem) => {
     onClose();
     if (item.targetScreen) {
-      onNavigate(item.targetScreen);
+      onNavigate(item.targetScreen, item.masterTab);
       return;
     }
     onStatusToast(`Selected "${item.label}"${item.shortcut ? ` (${item.shortcut})` : ''}.`);

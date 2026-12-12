@@ -3,7 +3,6 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { DataTable, TableColumn } from '../../components/ui/DataTable';
-import { ComboboxOption, EditableCombobox } from '../../components/ui/EditableCombobox';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
 import {
@@ -12,9 +11,12 @@ import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
+  ItemOption,
+  NarrationOption,
   PartyOption,
   SupplierOption,
   TransportOption,
+  UnitOption,
   updateCachedEntryNumbers,
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
@@ -43,21 +45,7 @@ interface FinishOfferWindowProps {
 
 const DEFAULT_TERMS = ['', '', '', ''];
 
-const COLUMNS: TableColumn<FinishOfferRow>[] = [
-  { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
-  { key: 'itemName', header: 'Item Name', widthClass: 'min-w-[160px]', placeholder: 'Fabric / Quality' },
-  { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'shadeDet', header: 'Shade Det.', widthClass: 'w-28', placeholder: 'Shade' },
-  { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
-  { key: 'quantity', header: 'Quantity', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'qtyType', header: 'Qty Type', widthClass: 'w-24', options: ['MTR', 'PCS', 'KGS'] },
-  { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'cancelQty', header: 'Cancel Qty', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'remark', header: 'Remark', widthClass: 'min-w-[120px]' },
-  { key: 'clear', header: 'Clear', widthClass: 'w-20', options: ['NO', 'YES'] },
-];
-
-const createEmptyRow = (index: number): FinishOfferRow => ({
+const createEmptyRow = (index: number, defaultUnit = ''): FinishOfferRow => ({
   id: `offer-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
   itemName: '',
@@ -65,7 +53,7 @@ const createEmptyRow = (index: number): FinishOfferRow => ({
   shadeDet: '',
   pcs: '',
   quantity: '',
-  qtyType: 'MTR',
+  qtyType: defaultUnit,
   rate: '',
   cancelQty: '',
   remark: '',
@@ -82,17 +70,24 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const [suppliers, setSuppliers] = useState<SupplierOption[]>(() => initialCache?.suppliers ?? []);
   const [transports, setTransports] = useState<TransportOption[]>(() => initialCache?.transports ?? []);
   const [brokers, setBrokers] = useState<BrokerOption[]>(() => initialCache?.brokers ?? []);
-  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? ['AHMDABAD']);
+  const [itemsMaster, setItemsMaster] = useState<ItemOption[]>(() => initialCache?.items ?? []);
+  const [unitsMaster, setUnitsMaster] = useState<UnitOption[]>(() => initialCache?.units ?? []);
+  const [narrationsMaster, setNarrationsMaster] = useState<NarrationOption[]>(
+    () => initialCache?.narrations ?? [],
+  );
+  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? []);
   const [defaults, setDefaults] = useState<WorkspaceDefaults>(
     () =>
       initialCache?.defaults ?? {
         transportId: '',
-        transportName: 'DEFAULT TRANSPORT',
+        transportName: '',
         agentId: '',
-        agentName: 'DEFAULT AGENT',
+        agentName: '',
         subAgentId: '',
-        subAgentName: 'DEFAULT AGENT',
-        despatch: 'AHMDABAD',
+        subAgentName: '',
+        despatch: '',
+        unitCode: '',
+        paymentMode: '',
       },
   );
 
@@ -113,23 +108,20 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     partyId: '',
     supplierId: '',
     suppAgentId: '',
-    suppAgentName: '',
     transportId: initialCache?.defaults.transportId ?? '',
-    transportName: initialCache?.defaults.transportName ?? 'DEFAULT TRANSPORT',
-    despatch: initialCache?.defaults.despatch ?? 'AHMDABAD',
+    despatch: initialCache?.defaults.despatch ?? '',
     agentId: initialCache?.defaults.agentId ?? '',
-    agentName: initialCache?.defaults.agentName ?? 'DEFAULT AGENT',
     subAgentId: initialCache?.defaults.subAgentId ?? '',
-    subAgentName: initialCache?.defaults.subAgentName ?? 'DEFAULT AGENT',
     salesManId: '',
-    salesManName: '',
     remarks: '',
     caseId: '',
     shadeDetail: '',
   }));
 
   const [terms, setTerms] = useState<string[]>(DEFAULT_TERMS);
-  const [rows, setRows] = useState<FinishOfferRow[]>(() => [createEmptyRow(1)]);
+  const [rows, setRows] = useState<FinishOfferRow[]>(() => [
+    createEmptyRow(1, initialCache?.defaults.unitCode ?? ''),
+  ]);
   const [selectedRowId, setSelectedRowId] = useState<string>(rows[0].id);
 
   const applyNewEntryForm = useCallback(
@@ -138,7 +130,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       offerDate: string,
       resolvedDefaults: WorkspaceDefaults,
     ) => {
-      const firstRow = createEmptyRow(1);
+      const firstRow = createEmptyRow(1, resolvedDefaults.unitCode);
       setEditingOfferId(null);
       setErrorMessage(null);
       setForm({
@@ -150,16 +142,11 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         partyId: '',
         supplierId: '',
         suppAgentId: '',
-        suppAgentName: '',
         transportId: resolvedDefaults.transportId,
-        transportName: resolvedDefaults.transportName,
         despatch: resolvedDefaults.despatch,
         agentId: resolvedDefaults.agentId,
-        agentName: resolvedDefaults.agentName,
         subAgentId: resolvedDefaults.subAgentId,
-        subAgentName: resolvedDefaults.subAgentName,
         salesManId: '',
-        salesManName: '',
         remarks: '',
         caseId: '',
         shadeDetail: '',
@@ -183,6 +170,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         setSuppliers(data.suppliers);
         setTransports(data.transports);
         setBrokers(data.brokers);
+        setItemsMaster(data.items);
+        setUnitsMaster(data.units);
+        setNarrationsMaster(data.narrations);
         setCities(data.cities);
         setDefaults(data.defaults);
 
@@ -231,49 +221,47 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     [suppliers],
   );
 
-  const transportComboOptions = useMemo<ComboboxOption[]>(
+  const transportSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       transports.map((t) => ({
-        id: t.id,
-        label: t.name,
-        sublabel: t.city ?? undefined,
+        value: t.id,
+        label: t.city ? `${t.name} (${t.city})` : t.name,
       })),
     [transports],
   );
 
-  const agentComboOptions = useMemo<ComboboxOption[]>(
+  const agentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'AGENT')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.city ? `${b.name} (${b.city})` : b.name })),
     [brokers],
   );
 
-  const subAgentComboOptions = useMemo<ComboboxOption[]>(
+  const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT')
         .map((b) => ({
-          id: b.id,
-          label: b.name,
-          sublabel: b.role === 'SUB_AGENT' ? 'Sub Agent' : 'Agent',
+          value: b.id,
+          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (Agent)`,
         })),
     [brokers],
   );
 
-  const suppAgentComboOptions = useMemo<ComboboxOption[]>(
+  const suppAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SUPP_AGENT')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.name })),
     [brokers],
   );
 
-  const salesManComboOptions = useMemo<ComboboxOption[]>(
+  const salesManSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SALESMAN')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.name })),
     [brokers],
   );
 
@@ -285,6 +273,68 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     return cities;
   }, [cities, form.despatch]);
 
+  const itemSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const it of itemsMaster) {
+      map.set(it.name, { value: it.name, label: it.name });
+    }
+    for (const r of rows) {
+      if (r.itemName && !map.has(r.itemName)) {
+        map.set(r.itemName, { value: r.itemName, label: r.itemName });
+      }
+    }
+    return Array.from(map.values());
+  }, [itemsMaster, rows]);
+
+  const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const u of unitsMaster) {
+      map.set(u.code, { value: u.code, label: `${u.code} (${u.name})` });
+    }
+    for (const r of rows) {
+      if (r.qtyType && !map.has(r.qtyType)) {
+        map.set(r.qtyType, { value: r.qtyType, label: r.qtyType });
+      }
+    }
+    return Array.from(map.values());
+  }, [unitsMaster, rows]);
+
+  const narrationSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const filtered = narrationsMaster.filter(
+      (n) => !n.moduleHint || n.moduleHint === 'FINISH_OFFER' || n.moduleHint === 'ALL',
+    );
+    return filtered.map((n) => ({ value: n.body, label: n.title }));
+  }, [narrationsMaster]);
+
+  const columns = useMemo<TableColumn<FinishOfferRow>[]>(
+    () => [
+      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
+      {
+        key: 'itemName',
+        header: 'Item Name',
+        widthClass: 'min-w-[170px]',
+        optionItems: itemSelectOptions,
+        emptyOptionLabel: 'Select Item...',
+      },
+      { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'shadeDet', header: 'Shade Det.', widthClass: 'w-28', placeholder: 'Shade' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'quantity', header: 'Quantity', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      {
+        key: 'qtyType',
+        header: 'Qty Type',
+        widthClass: 'w-28',
+        optionItems: unitSelectOptions,
+        emptyOptionLabel: 'Unit...',
+      },
+      { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'cancelQty', header: 'Cancel Qty', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'remark', header: 'Remark', widthClass: 'min-w-[120px]' },
+      { key: 'clear', header: 'Clear', widthClass: 'w-20', options: ['NO', 'YES'] },
+    ],
+    [itemSelectOptions, unitSelectOptions],
+  );
+
   const updateField = (key: keyof typeof form) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
@@ -293,43 +343,25 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     const selected = parties.find((p) => p.id === partyId);
     setForm((prev) => {
       const next = { ...prev, partyId };
-      if (selected?.city) {
+      if (selected?.city && cities.includes(selected.city.toUpperCase())) {
         next.despatch = selected.city.toUpperCase();
       }
-      if (selected?.defaultTransportId) {
-        const t = transports.find((tr) => tr.id === selected.defaultTransportId);
-        if (t) {
-          next.transportId = t.id;
-          next.transportName = t.name;
-        }
+      if (selected?.defaultTransportId && transports.some((tr) => tr.id === selected.defaultTransportId)) {
+        next.transportId = selected.defaultTransportId;
       }
-      if (selected?.defaultAgentId) {
-        const a = brokers.find((br) => br.id === selected.defaultAgentId);
-        if (a) {
-          next.agentId = a.id;
-          next.agentName = a.name;
-        }
+      if (selected?.defaultAgentId && brokers.some((br) => br.id === selected.defaultAgentId)) {
+        next.agentId = selected.defaultAgentId;
       }
       return next;
     });
-    if (selected?.city) {
-      const upperCity = selected.city.toUpperCase();
-      setCities((prev) =>
-        prev.includes(upperCity) ? prev : [...prev, upperCity].sort((a, b) => a.localeCompare(b)),
-      );
-    }
   };
 
   const handleSupplierChange = (supplierId: string) => {
     const selected = suppliers.find((s) => s.id === supplierId);
     setForm((prev) => {
       const next = { ...prev, supplierId };
-      if (selected?.defaultSuppAgentId) {
-        const sa = brokers.find((br) => br.id === selected.defaultSuppAgentId);
-        if (sa) {
-          next.suppAgentId = sa.id;
-          next.suppAgentName = sa.name;
-        }
+      if (selected?.defaultSuppAgentId && brokers.some((br) => br.id === selected.defaultSuppAgentId)) {
+        next.suppAgentId = selected.defaultSuppAgentId;
       }
       return next;
     });
@@ -347,8 +379,16 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     if (kind === 'party') {
       const newParty: PartyOption = {
         id: record.id,
+        code: null,
         name: record.name,
         city: record.city,
+        state: null,
+        address: null,
+        phone: record.phone,
+        email: null,
+        gstin: record.gstin,
+        pan: null,
+        creditDays: 0,
         defaultTransportId: null,
         defaultAgentId: null,
       };
@@ -362,8 +402,15 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     } else {
       const newSupplier: SupplierOption = {
         id: record.id,
+        code: null,
         name: record.name,
         city: record.city,
+        state: null,
+        address: null,
+        phone: record.phone,
+        email: null,
+        gstin: record.gstin,
+        pan: null,
         defaultSuppAgentId: null,
       };
       setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
@@ -373,7 +420,30 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   };
 
   const handleCellChange = (rowId: string, key: keyof FinishOfferRow, value: string) => {
-    setRows((prev) => prev.map((row) => (row.id === rowId ? { ...row, [key]: value } : row)));
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.id !== rowId) return row;
+        const updated = { ...row, [key]: value };
+        if (key === 'itemName' && value) {
+          const matched = itemsMaster.find((it) => it.name === value);
+          if (matched) {
+            if (matched.defaultCut !== null && !updated.cut) {
+              updated.cut = String(matched.defaultCut);
+            }
+            if (matched.defaultRate > 0 && !updated.rate) {
+              updated.rate = String(matched.defaultRate);
+            }
+            if (
+              matched.defaultRateOn &&
+              unitsMaster.some((u) => u.code === matched.defaultRateOn)
+            ) {
+              updated.qtyType = matched.defaultRateOn;
+            }
+          }
+        }
+        return updated;
+      }),
+    );
   };
 
   const deleteRow = (rowId: string) => {
@@ -397,16 +467,11 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       partyId: offer.partyId,
       supplierId: offer.supplierId,
       suppAgentId: offer.suppAgentId ?? '',
-      suppAgentName: offer.suppAgent?.name ?? '',
       transportId: offer.transportId ?? '',
-      transportName: offer.transport?.name ?? defaults.transportName,
-      despatch: offer.despatch ?? defaults.despatch,
+      despatch: offer.despatch ?? '',
       agentId: offer.agentId ?? '',
-      agentName: offer.agent?.name ?? defaults.agentName,
       subAgentId: offer.subAgentId ?? '',
-      subAgentName: offer.subAgent?.name ?? defaults.subAgentName,
       salesManId: offer.salesManId ?? '',
-      salesManName: offer.salesMan?.name ?? '',
       remarks: offer.remarks ?? '',
       caseId: offer.caseIdNo ?? '',
       shadeDetail: offer.shadeDetail ?? '',
@@ -421,7 +486,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         shadeDet: item.shadeDet ?? '',
         pcs: String(item.pcs),
         quantity: String(item.quantity),
-        qtyType: item.qtyType || 'MTR',
+        qtyType: item.qtyType || defaults.unitCode,
         rate: String(item.rate),
         cancelQty: String(item.cancelQty),
         remark: item.remark ?? '',
@@ -430,7 +495,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       setRows(mappedRows);
       setSelectedRowId(mappedRows[0].id);
     } else {
-      const empty = createEmptyRow(1);
+      const empty = createEmptyRow(1, defaults.unitCode);
       setRows([empty]);
       setSelectedRowId(empty.id);
     }
@@ -476,16 +541,11 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           partyId: form.partyId,
           supplierId: form.supplierId,
           suppAgentId: form.suppAgentId || null,
-          suppAgentName: form.suppAgentName,
           transportId: form.transportId || null,
-          transportName: form.transportName,
-          despatch: form.despatch,
+          despatch: form.despatch || null,
           agentId: form.agentId || null,
-          agentName: form.agentName,
           subAgentId: form.subAgentId || null,
-          subAgentName: form.subAgentName,
           salesManId: form.salesManId || null,
-          salesManName: form.salesManName,
           caseIdNo: form.caseId,
           shadeDetail: form.shadeDetail,
           remarks: form.remarks,
@@ -506,7 +566,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           : `Saved Finish Offer #${savedEntryNo} to database. Ready for new entry.`,
       );
 
-      // Refresh masters & reset form for next sequential entry
       await loadFinishOfferContext(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Finish Offer.';
@@ -539,7 +598,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       return;
     }
 
-    // New unsaved entry: refresh form cleanly for a new entry
     await loadFinishOfferContext(true);
     onStatusToast('Finish Offer refreshed for new entry.');
   };
@@ -551,7 +609,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       return;
     }
     if (action === 'add') {
-      const next = createEmptyRow(rows.length + 1);
+      const next = createEmptyRow(rows.length + 1, defaults.unitCode);
       setRows((prev) => [...prev, next]);
       setSelectedRowId(next.id);
       onStatusToast(`Added Finish Offer row #${rows.length + 1}.`);
@@ -617,7 +675,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             subtitle={
               editingOfferId
                 ? `Editing saved Entry #${form.entryNo}`
-                : 'Order references, customer & supplier'
+                : 'All dropdowns strictly loaded from database masters'
             }
             icon="assignment"
             action={
@@ -684,19 +742,13 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               emptyOptionLabel="Select Supplier..."
               actionSlot={createPlusButton('supplier', 'Supplier')}
             />
-            <EditableCombobox
+            <FormField
               id="supp-agent"
               label="Supp Agent"
-              value={form.suppAgentName}
-              options={suppAgentComboOptions}
-              placeholder="Optional"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  suppAgentName: val,
-                  suppAgentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.suppAgentId}
+              onChange={updateField('suppAgentId')}
+              optionItems={suppAgentSelectOptions}
+              emptyOptionLabel="Select Supp Agent..."
             />
           </div>
         </Card>
@@ -708,19 +760,13 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             icon="local_shipping"
           />
           <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <EditableCombobox
+            <FormField
               id="transport"
               label="Transport"
-              value={form.transportName}
-              options={transportComboOptions}
-              placeholder="Select or edit transport"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  transportName: val,
-                  transportId: opt ? opt.id : '',
-                }))
-              }
+              value={form.transportId}
+              onChange={updateField('transportId')}
+              optionItems={transportSelectOptions}
+              emptyOptionLabel="Select Transport..."
             />
             <FormField
               id="despatch"
@@ -728,48 +774,31 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               value={form.despatch}
               onChange={updateField('despatch')}
               options={citySelectOptions}
+              emptyOptionLabel="Select City..."
             />
-            <EditableCombobox
+            <FormField
               id="agent"
               label="Agent"
-              value={form.agentName}
-              options={agentComboOptions}
-              placeholder="Select or edit agent"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  agentName: val,
-                  agentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.agentId}
+              onChange={updateField('agentId')}
+              optionItems={agentSelectOptions}
+              emptyOptionLabel="Select Agent..."
             />
-            <EditableCombobox
+            <FormField
               id="sub-agent"
               label="Sub Agent"
-              value={form.subAgentName}
-              options={subAgentComboOptions}
-              placeholder="Select or edit sub agent"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  subAgentName: val,
-                  subAgentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.subAgentId}
+              onChange={updateField('subAgentId')}
+              optionItems={subAgentSelectOptions}
+              emptyOptionLabel="Select Sub Agent..."
             />
-            <EditableCombobox
+            <FormField
               id="sales-man"
               label="Sales Man"
-              value={form.salesManName}
-              options={salesManComboOptions}
-              placeholder="Optional"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  salesManName: val,
-                  salesManId: opt ? opt.id : '',
-                }))
-              }
+              value={form.salesManId}
+              onChange={updateField('salesManId')}
+              optionItems={salesManSelectOptions}
+              emptyOptionLabel="Select Sales Man..."
             />
             <FormField
               id="case-id"
@@ -797,7 +826,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       <Card>
         <CardHeader
           title="Offer Line Items"
-          subtitle="Enter fabric quality, cut, shade, pieces, quantity & rate"
+          subtitle="Items and Units strictly loaded from Item Master & Unit Master"
           icon="table_rows"
           action={
             <div className="flex items-center gap-3">
@@ -816,7 +845,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           }
         />
         <DataTable
-          columns={COLUMNS}
+          columns={columns}
           rows={rows}
           selectedRowId={selectedRowId}
           onSelectRow={setSelectedRowId}
@@ -827,20 +856,31 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
       {/* Terms & Conditions */}
       <Card>
-        <CardHeader title="Terms & Conditions" subtitle="Printed remarks on offer slip" icon="gavel" />
+        <CardHeader
+          title="Terms & Conditions"
+          subtitle="Select saved remarks from Terms & Narration Master"
+          icon="gavel"
+        />
         <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {terms.map((term, idx) => (
-            <FormField
-              key={idx}
-              id={`term-${idx + 1}`}
-              label={`Condition ${idx + 1}`}
-              value={term}
-              placeholder="REMARK NAME"
-              onChange={(val) =>
-                setTerms((prev) => prev.map((t, i) => (i === idx ? val : t)))
-              }
-            />
-          ))}
+          {terms.map((term, idx) => {
+            const opts =
+              term && !narrationSelectOptions.some((o) => o.value === term)
+                ? [{ value: term, label: term }, ...narrationSelectOptions]
+                : narrationSelectOptions;
+            return (
+              <FormField
+                key={idx}
+                id={`term-${idx + 1}`}
+                label={`Condition ${idx + 1}`}
+                value={term}
+                optionItems={opts}
+                emptyOptionLabel="Select Term / Condition..."
+                onChange={(val) =>
+                  setTerms((prev) => prev.map((t, i) => (i === idx ? val : t)))
+                }
+              />
+            );
+          })}
         </div>
       </Card>
 

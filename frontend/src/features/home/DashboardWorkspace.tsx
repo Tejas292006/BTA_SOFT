@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
-import { COMMAND_PALETTE_ITEMS, ScreenId } from '../../config/navigation';
+import { COMMAND_PALETTE_ITEMS, MASTER_NAV_ITEMS, MasterTabId, ScreenId } from '../../config/navigation';
 import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
@@ -10,7 +10,7 @@ import {
 } from '../../lib/workspaceStore';
 
 interface DashboardWorkspaceProps {
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
   onOpenPalette: () => void;
   onStatusToast: (message: string) => void;
 }
@@ -93,7 +93,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     return unsubscribe;
   }, []);
 
-  const quickMasters = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Masters').slice(0, 6);
+  const quickMasters = MASTER_NAV_ITEMS;
   const quickReports = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Reports & Utilities');
 
   return (
@@ -216,7 +216,11 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onStatusToast(`Opened ${item.label} (${item.shortcut ?? 'Menu'}).`)}
+                  onClick={() =>
+                    item.targetScreen
+                      ? onNavigate(item.targetScreen, item.masterTab)
+                      : onStatusToast(`Opened ${item.label} (${item.shortcut ?? 'Menu'}).`)
+                  }
                   className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-slate-100 hover:border-slate-200 hover:bg-slate-50 text-xs transition-colors"
                 >
                   <span className="flex items-center gap-2.5 font-medium text-slate-700">
@@ -240,7 +244,11 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onStatusToast(`Opened ${item.label} (${item.shortcut ?? 'Menu'}).`)}
+                  onClick={() =>
+                    item.targetScreen
+                      ? onNavigate(item.targetScreen, item.masterTab)
+                      : onStatusToast(`Opened ${item.label} (${item.shortcut ?? 'Menu'}).`)
+                  }
                   className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-slate-100 hover:border-slate-200 hover:bg-slate-50 text-xs transition-colors"
                 >
                   <span className="flex items-center gap-2.5 font-medium text-slate-700">

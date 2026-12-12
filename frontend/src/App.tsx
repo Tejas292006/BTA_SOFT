@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/shell/AppShell';
-import { ScreenId } from './config/navigation';
+import { MasterTabId, ScreenId } from './config/navigation';
 import { FinishOfferWindow } from './features/finish-offer/FinishOfferWindow';
 import { FinishSalesInvoiceWindow } from './features/finish-sales-invoice/FinishSalesInvoiceWindow';
 import { GoodsReturnAdviseWindow } from './features/goods-return-advise/GoodsReturnAdviseWindow';
 import { DashboardWorkspace } from './features/home/DashboardWorkspace';
+import { MastersWorkspace } from './features/masters/MastersWorkspace';
 import { PaymentAdviseWindow } from './features/payment-advise/PaymentAdviseWindow';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { fetchWorkspaceContext } from './lib/workspaceStore';
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
+  const [activeMasterTab, setActiveMasterTab] = useState<MasterTabId>('party');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -18,8 +20,11 @@ export const App: React.FC = () => {
     void fetchWorkspaceContext().catch(() => {});
   }, []);
 
-  const handleNavigate = useCallback((screen: ScreenId) => {
+  const handleNavigate = useCallback((screen: ScreenId, masterTab?: MasterTabId) => {
     setActiveScreen(screen);
+    if (masterTab) {
+      setActiveMasterTab(masterTab);
+    }
     setStatusMessage(null);
   }, []);
 
@@ -61,6 +66,14 @@ export const App: React.FC = () => {
       )}
       {activeScreen === 'finish-sales-invoice' && (
         <FinishSalesInvoiceWindow
+          onClose={() => handleNavigate('dashboard')}
+          onStatusToast={handleStatusToast}
+        />
+      )}
+      {activeScreen === 'masters' && (
+        <MastersWorkspace
+          activeTab={activeMasterTab}
+          onSelectTab={setActiveMasterTab}
           onClose={() => handleNavigate('dashboard')}
           onStatusToast={handleStatusToast}
         />

@@ -7,6 +7,8 @@ export interface TableColumn<T> {
   readOnly?: boolean;
   placeholder?: string;
   options?: string[];
+  optionItems?: Array<{ value: string; label: string }>;
+  emptyOptionLabel?: string;
 }
 
 interface DataTableProps<T extends { id: string }> {
@@ -82,16 +84,23 @@ export function DataTable<T extends { id: string }>({
                     >
                       {col.readOnly || !onCellChange ? (
                         <span className="block px-1.5 py-1 text-slate-600 font-medium">{raw}</span>
-                      ) : col.options ? (
+                      ) : col.optionItems || col.options ? (
                         <select
                           value={raw}
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           className={`w-full h-7 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-slate-800 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
-                          {col.options.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
+                          {col.emptyOptionLabel !== undefined && (
+                            <option value="">{col.emptyOptionLabel}</option>
+                          )}
+                          {(
+                            col.optionItems ??
+                            col.options?.map((opt) => ({ value: opt, label: opt })) ??
+                            []
+                          ).map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
                             </option>
                           ))}
                         </select>

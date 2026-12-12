@@ -1,5 +1,5 @@
-import { BrokerRole, UnitType } from '@prisma/client';
-import { getWorkspaceSnapshot, invalidateWorkspaceCache } from './companyContext.js';
+import { BrokerRole } from '@prisma/client';
+import { getWorkspaceSnapshot } from './companyContext.js';
 import { prisma } from './prisma.js';
 
 export function cleanStr(val: unknown): string | null {
@@ -23,10 +23,12 @@ export function toNullableNumber(val: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function toUnitType(val: unknown): UnitType {
-  const upper = typeof val === 'string' ? val.trim().toUpperCase() : 'MTR';
-  if (upper === 'PCS' || upper === 'KGS') return upper;
-  return 'MTR';
+/**
+ * Normalizes unit code strings from UnitMaster (e.g. "MTR", "CM", "M", "PCS", "KGS").
+ */
+export function toUnitType(val: unknown): string {
+  const upper = typeof val === 'string' ? val.trim().toUpperCase() : '';
+  return upper || 'MTR';
 }
 
 export async function resolveTransportId(
@@ -40,9 +42,13 @@ export async function resolveTransportId(
 
   if (cleanId) {
     const cached = snapshot.transports.find((t) => t.id === cleanId);
-    if (cached && (!cleanName || cached.name.toUpperCase() === cleanName)) {
-      return cached.id;
-    }
+    if (cached) return cached.id;
+
+    const dbRow = await prisma.transport.findFirst({
+      where: { id: cleanId, companyId, isActive: true },
+      select: { id: true },
+    });
+    if (dbRow) return dbRow.id;
   }
 
   if (!cleanName) return null;
@@ -50,14 +56,11 @@ export async function resolveTransportId(
   const matchedByName = snapshot.transports.find((t) => t.name.toUpperCase() === cleanName);
   if (matchedByName) return matchedByName.id;
 
-  const upserted = await prisma.transport.upsert({
-    where: { companyId_name: { companyId, name: cleanName } },
-    update: {},
-    create: { companyId, name: cleanName },
+  const dbByName = await prisma.transport.findFirst({
+    where: { companyId, name: cleanName, isActive: true },
     select: { id: true },
   });
-  invalidateWorkspaceCache();
-  return upserted.id;
+  return dbByName?.id ?? null;
 }
 
 export async function resolveBrokerId(
@@ -72,9 +75,13 @@ export async function resolveBrokerId(
 
   if (cleanId) {
     const cached = snapshot.brokers.find((b) => b.id === cleanId);
-    if (cached && (!cleanName || cached.name.toUpperCase() === cleanName)) {
-      return cached.id;
-    }
+    if (cached) return cached.id;
+
+    const dbRow = await prisma.broker.findFirst({
+      where: { id: cleanId, companyId, isActive: true },
+      select: { id: true },
+    });
+    if (dbRow) return dbRow.id;
   }
 
   if (!cleanName) return null;
@@ -84,12 +91,9 @@ export async function resolveBrokerId(
   );
   if (matchedByName) return matchedByName.id;
 
-  const upserted = await prisma.broker.upsert({
-    where: { companyId_name_role: { companyId, name: cleanName, role } },
-    update: {},
-    create: { companyId, name: cleanName, role },
+  const dbByName = await prisma.broker.findFirst({
+    where: { companyId, name: cleanName, role, isActive: true },
     select: { id: true },
   });
-  invalidateWorkspaceCache();
-  return upserted.id;
+  return dbByName?.id ?? null;
 }

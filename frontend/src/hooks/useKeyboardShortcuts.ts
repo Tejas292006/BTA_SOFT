@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { ScreenId } from '../config/navigation';
+import { MasterTabId, ScreenId } from '../config/navigation';
 
 interface UseKeyboardShortcutsOptions {
   isPaletteOpen: boolean;
   onTogglePalette: () => void;
   onClosePalette: () => void;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
   onStatusToast: (message: string) => void;
 }
 
@@ -60,15 +60,27 @@ export function useKeyboardShortcuts({
           onNavigate('goods-return-advise');
           break;
         case 'a':
+          e.preventDefault();
+          onClosePalette();
+          onNavigate('masters', 'party');
+          break;
         case 'b':
+          e.preventDefault();
+          onClosePalette();
+          onNavigate('masters', 'supplier');
+          break;
         case 'd':
+          e.preventDefault();
+          onClosePalette();
+          onNavigate('masters', 'item');
+          break;
         case 'o':
         case 'p':
         case 'r':
         case 'x':
         case 'g':
           e.preventDefault();
-          onStatusToast(`Shortcut Ctrl+${key.toUpperCase()} triggered — Master/Report module ready for integration.`);
+          onStatusToast(`Shortcut Ctrl+${key.toUpperCase()} triggered — Report module ready for integration.`);
           break;
         default:
           break;

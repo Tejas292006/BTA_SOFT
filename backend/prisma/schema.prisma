@@ -7,9 +7,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL") // Neon pooled connection string (?sslmode=require)
-  directUrl = env("DIRECT_URL")   // Neon direct (unpooled) connection string for migrations
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // Neon connection string (?sslmode=require)
 }
 
 // ============================================================================
@@ -123,6 +122,11 @@ model Company {
 
   financialYears      FinancialYear[]
   users               User[]
+  cities              City[]
+  units               UnitMaster[]
+  paymentModes        PaymentModeMaster[]
+  sampleTypes         SampleTypeMaster[]
+  sundryMasters       SundryMaster[]
   parties             Party[]
   suppliers           Supplier[]
   items               Item[]
@@ -261,7 +265,7 @@ model Item {
   hsnCode       String?
   defaultCut    Decimal?     @db.Decimal(10, 2)
   defaultRate   Decimal      @default(0) @db.Decimal(14, 4)
-  defaultRateOn UnitType     @default(MTR)
+  defaultRateOn String       @default("MTR")
   gstPercent    Decimal      @default(5) @db.Decimal(5, 2)
   description   String?
   isActive      Boolean      @default(true)
@@ -362,6 +366,82 @@ model LedgerAccount {
   @@unique([companyId, name])
 }
 
+model City {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  state     String?
+  pincode   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
+model UnitMaster {
+  id          String   @id @default(cuid())
+  companyId   String
+  code        String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, code])
+}
+
+model PaymentModeMaster {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
+model SampleTypeMaster {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
+model SundryMaster {
+  id               String          @id @default(cuid())
+  companyId        String
+  name             String
+  addLess          SundryDirection @default(ADD)
+  calcBy           SundryCalcBy    @default(AMOUNT)
+  calcOn           SundryCalcOn    @default(MANUAL)
+  defaultRateOrAmt Decimal         @default(0) @db.Decimal(14, 4)
+  isDefault        Boolean         @default(false)
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+}
+
 model Narration {
   id         String   @id @default(cuid())
   companyId  String
@@ -457,7 +537,7 @@ model FinishOfferItem {
   shadeDet   String?
   pcs        Decimal  @default(0) @db.Decimal(12, 2)
   quantity   Decimal  @default(0) @db.Decimal(14, 2)
-  qtyType    UnitType @default(MTR)
+  qtyType    String   @default("MTR")
   rate       Decimal  @default(0) @db.Decimal(14, 4)
   cancelQty  Decimal  @default(0) @db.Decimal(14, 2)
   remark     String?
@@ -505,7 +585,7 @@ model FinishSalesInvoice {
   lrDate          DateTime?
   lrThrough       String?
   totalBales      Int            @default(0)
-  paymentMode     PaymentMode    @default(CREDIT)
+  paymentMode     String         @default("CREDIT")
   sideDays        Int            @default(0)
   sampleType      String?
   rcptDate        DateTime?
@@ -561,7 +641,7 @@ model FinishSalesInvoiceItem {
   pcs         Decimal  @default(0) @db.Decimal(12, 2)
   meters      Decimal  @default(0) @db.Decimal(14, 2)
   rate        Decimal  @default(0) @db.Decimal(14, 4)
-  rateOn      UnitType @default(MTR)
+  rateOn      String   @default("MTR")
   cdPercent   Decimal  @default(0) @db.Decimal(5, 2)
   amount      Decimal  @default(0) @db.Decimal(14, 2)
 

@@ -1,17 +1,88 @@
 import { CreatedMasterRecord, MasterEntityKind } from '../features/finish-offer/QuickMasterModal';
 
-export interface PartyOption {
+export interface CityOption {
   id: string;
   name: string;
+  state: string | null;
+  pincode: string | null;
+}
+
+export interface UnitOption {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+}
+
+export interface PaymentModeOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface SampleTypeOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface SundryMasterOption {
+  id: string;
+  name: string;
+  addLess: 'ADD' | 'LESS';
+  calcBy: 'AMOUNT' | 'PER';
+  calcOn: 'MANUAL' | 'GROSS_VALUE' | 'NET_VALUE';
+  defaultRateOrAmt: number;
+  isDefault: boolean;
+}
+
+export interface ItemOption {
+  id: string;
+  code: string | null;
+  name: string;
+  category: 'FINISH' | 'YARN' | 'GREY';
+  hsnCode: string | null;
+  defaultCut: number | null;
+  defaultRate: number;
+  defaultRateOn: string;
+  gstPercent: number;
+  description: string | null;
+}
+
+export interface NarrationOption {
+  id: string;
+  title: string;
+  body: string;
+  moduleHint: string | null;
+}
+
+export interface PartyOption {
+  id: string;
+  code: string | null;
+  name: string;
   city: string | null;
+  state: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  pan: string | null;
+  creditDays: number;
   defaultTransportId: string | null;
   defaultAgentId: string | null;
 }
 
 export interface SupplierOption {
   id: string;
+  code: string | null;
   name: string;
   city: string | null;
+  state: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  pan: string | null;
   defaultSuppAgentId: string | null;
 }
 
@@ -19,13 +90,17 @@ export interface TransportOption {
   id: string;
   name: string;
   city: string | null;
+  phone: string | null;
+  lrPrefix: string | null;
 }
 
 export interface BrokerOption {
   id: string;
   name: string;
   role: 'AGENT' | 'SUPP_AGENT' | 'SUB_AGENT' | 'SALESMAN';
+  commPercent: number;
   city: string | null;
+  phone: string | null;
 }
 
 export interface WorkspaceDefaults {
@@ -36,6 +111,8 @@ export interface WorkspaceDefaults {
   subAgentId: string;
   subAgentName: string;
   despatch: string;
+  unitCode: string;
+  paymentMode: string;
 }
 
 export interface WorkspaceContextData {
@@ -46,6 +123,13 @@ export interface WorkspaceContextData {
   suppliers: SupplierOption[];
   transports: TransportOption[];
   brokers: BrokerOption[];
+  items: ItemOption[];
+  units: UnitOption[];
+  paymentModes: PaymentModeOption[];
+  sampleTypes: SampleTypeOption[];
+  sundryMasters: SundryMasterOption[];
+  narrations: NarrationOption[];
+  citiesList: CityOption[];
   cities: string[];
   defaults: WorkspaceDefaults;
 }
@@ -60,12 +144,14 @@ export const getLocalTodayIso = (): string => {
 
 const EMPTY_DEFAULTS: WorkspaceDefaults = {
   transportId: '',
-  transportName: 'DEFAULT TRANSPORT',
+  transportName: '',
   agentId: '',
-  agentName: 'DEFAULT AGENT',
+  agentName: '',
   subAgentId: '',
-  subAgentName: 'DEFAULT AGENT',
-  despatch: 'AHMDABAD',
+  subAgentName: '',
+  despatch: '',
+  unitCode: '',
+  paymentMode: '',
 };
 
 let cachedWorkspace: WorkspaceContextData | null = null;
@@ -112,6 +198,8 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       subAgentId: data.defaults?.subAgentId ?? EMPTY_DEFAULTS.subAgentId,
       subAgentName: data.defaults?.subAgentName ?? EMPTY_DEFAULTS.subAgentName,
       despatch: data.defaults?.despatch ?? EMPTY_DEFAULTS.despatch,
+      unitCode: data.defaults?.unitCode ?? EMPTY_DEFAULTS.unitCode,
+      paymentMode: data.defaults?.paymentMode ?? EMPTY_DEFAULTS.paymentMode,
     };
 
     const next: WorkspaceContextData = {
@@ -122,10 +210,14 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       suppliers: data.suppliers ?? [],
       transports: data.transports ?? [],
       brokers: data.brokers ?? [],
-      cities:
-        Array.isArray(data.cities) && data.cities.length > 0
-          ? data.cities
-          : [defaults.despatch],
+      items: data.items ?? [],
+      units: data.units ?? [],
+      paymentModes: data.paymentModes ?? [],
+      sampleTypes: data.sampleTypes ?? [],
+      sundryMasters: data.sundryMasters ?? [],
+      narrations: data.narrations ?? [],
+      citiesList: data.citiesList ?? [],
+      cities: Array.isArray(data.cities) ? data.cities : [],
       defaults,
     };
 
@@ -154,17 +246,34 @@ export function applyCreatedMasterToCache(
       ? [...cachedWorkspace.cities, cityUpper].sort((a, b) => a.localeCompare(b))
       : cachedWorkspace.cities;
 
+  const nextCitiesList =
+    cityUpper && !cachedWorkspace.citiesList.some((c) => c.name === cityUpper)
+      ? [
+          ...cachedWorkspace.citiesList,
+          { id: `temp-${cityUpper}`, name: cityUpper, state: null, pincode: null },
+        ].sort((a, b) => a.name.localeCompare(b.name))
+      : cachedWorkspace.citiesList;
+
   const next: WorkspaceContextData = {
     ...cachedWorkspace,
     cities: nextCities,
+    citiesList: nextCitiesList,
     parties:
       kind === 'party'
         ? [
             ...cachedWorkspace.parties,
             {
               id: record.id,
+              code: null,
               name: record.name,
               city: record.city,
+              state: null,
+              address: null,
+              phone: record.phone,
+              email: null,
+              gstin: record.gstin,
+              pan: null,
+              creditDays: 0,
               defaultTransportId: null,
               defaultAgentId: null,
             },
@@ -176,8 +285,15 @@ export function applyCreatedMasterToCache(
             ...cachedWorkspace.suppliers,
             {
               id: record.id,
+              code: null,
               name: record.name,
               city: record.city,
+              state: null,
+              address: null,
+              phone: record.phone,
+              email: null,
+              gstin: record.gstin,
+              pan: null,
               defaultSuppAgentId: null,
             },
           ].sort((a, b) => a.name.localeCompare(b.name))

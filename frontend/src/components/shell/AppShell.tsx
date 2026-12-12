@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScreenId } from '../../config/navigation';
+import { MasterTabId, ScreenId } from '../../config/navigation';
 import { CommandPalette } from './CommandPalette';
 import { SidebarNav } from './SidebarNav';
 import { TopHeader } from './TopHeader';
@@ -11,7 +11,7 @@ interface AppShellProps {
   onOpenPalette: () => void;
   onClosePalette: () => void;
   onDismissStatus: () => void;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
   onStatusToast: (message: string) => void;
   children: React.ReactNode;
 }
@@ -65,9 +65,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             <SidebarNav
               activeScreen={activeScreen}
               collapsed={false}
-              onNavigate={(screen) => {
+              onNavigate={(screen, masterTab) => {
                 setMobileMenuOpen(false);
-                onNavigate(screen);
+                onNavigate(screen, masterTab);
               }}
               onOpenPalette={() => {
                 setMobileMenuOpen(false);

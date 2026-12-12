@@ -1,4 +1,4 @@
-import { PaymentMode, SundryCalcBy, SundryCalcOn, SundryDirection, UnitType } from '@prisma/client';
+import { SundryCalcBy, SundryCalcOn, SundryDirection } from '@prisma/client';
 import { NextFunction, Request, Response, Router } from 'express';
 import {
   getActiveContext,
@@ -45,18 +45,9 @@ function paramStr(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
 
-function toPaymentMode(val: unknown): PaymentMode {
-  const normalized = typeof val === 'string' ? val.trim().toUpperCase().replace('/', '_') : 'CREDIT';
-  if (
-    normalized === 'CASH' ||
-    normalized === 'CHEQUE' ||
-    normalized === 'DD' ||
-    normalized === 'NEFT_RTGS' ||
-    normalized === 'UPI'
-  ) {
-    return normalized;
-  }
-  return 'CREDIT';
+function toPaymentMode(val: unknown): string {
+  const normalized = typeof val === 'string' ? val.trim().toUpperCase() : '';
+  return normalized || 'CREDIT';
 }
 
 function toSundryDirection(val: unknown): SundryDirection {
@@ -89,7 +80,7 @@ interface NormalizedInvoiceItemInput {
   pcs: number;
   meters: number;
   rate: number;
-  rateOn: UnitType;
+  rateOn: string;
   cdPercent: number;
   amount: number;
 }

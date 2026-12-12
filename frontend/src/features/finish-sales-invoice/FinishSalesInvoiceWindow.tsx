@@ -3,7 +3,6 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { DataTable, TableColumn } from '../../components/ui/DataTable';
-import { ComboboxOption, EditableCombobox } from '../../components/ui/EditableCombobox';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
 import {
@@ -12,9 +11,14 @@ import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
+  ItemOption,
   PartyOption,
+  PaymentModeOption,
+  SampleTypeOption,
+  SundryMasterOption,
   SupplierOption,
   TransportOption,
+  UnitOption,
   updateCachedEntryNumbers,
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
@@ -58,44 +62,7 @@ interface FinishSalesInvoiceWindowProps {
   onStatusToast: (message: string) => void;
 }
 
-const ITEM_COLUMNS: TableColumn<InvoiceItemRow>[] = [
-  { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
-  { key: 'offerNo', header: 'Offer No', widthClass: 'w-20', tabular: true },
-  { key: 'suppOffN', header: 'Supp Off', widthClass: 'w-20', tabular: true },
-  { key: 'caseNo', header: 'Case No', widthClass: 'w-20', tabular: true },
-  { key: 'itemName', header: 'Item Name', widthClass: 'min-w-[150px]', placeholder: 'Fabric / Quality' },
-  { key: 'descr', header: 'Descr.', widthClass: 'w-24' },
-  { key: 'bales', header: 'Bales', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
-  { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'pcs', header: 'Pcs', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
-  { key: 'meters', header: 'Meters', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'rtOn', header: 'RtOn', widthClass: 'w-20', options: ['MTR', 'PCS', 'KGS'] },
-  { key: 'cdPercent', header: 'CD%', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'amount', header: 'Amount', widthClass: 'w-28', align: 'right', tabular: true, placeholder: '0.00' },
-  { key: 'forceComplete', header: 'Force Comp.', widthClass: 'w-24', options: ['NO', 'YES'] },
-];
-
-const SUNDRY_COLUMNS: TableColumn<SundryRow>[] = [
-  { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
-  { key: 'sundryName', header: 'Sundry Name', widthClass: 'min-w-[140px]' },
-  { key: 'addLess', header: 'Add/Less', widthClass: 'w-24', options: ['ADD', 'LESS'] },
-  { key: 'calcBy', header: 'Calc. By', widthClass: 'w-28', options: ['AMOUNT', 'PER(%)'] },
-  { key: 'calcOn', header: 'Calc. On', widthClass: 'w-28', options: ['Manual', 'GROSS VALUE'] },
-  { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-24', align: 'right', tabular: true },
-  { key: 'amount', header: 'Amount', widthClass: 'w-24', align: 'right', tabular: true },
-];
-
-const PAYMENT_MODE_OPTIONS: SelectOptionItem[] = [
-  { value: 'CREDIT', label: 'CREDIT' },
-  { value: 'CASH', label: 'CASH' },
-  { value: 'CHEQUE', label: 'CHEQUE' },
-  { value: 'DD', label: 'DD' },
-  { value: 'NEFT_RTGS', label: 'NEFT/RTGS' },
-  { value: 'UPI', label: 'UPI' },
-];
-
-const createEmptyItemRow = (index: number): InvoiceItemRow => ({
+const createEmptyItemRow = (index: number, defaultUnit = ''): InvoiceItemRow => ({
   id: `inv-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
   offerItemId: undefined,
@@ -109,18 +76,40 @@ const createEmptyItemRow = (index: number): InvoiceItemRow => ({
   pcs: '',
   meters: '',
   rate: '',
-  rtOn: 'MTR',
+  rtOn: defaultUnit,
   cdPercent: '',
   amount: '',
   forceComplete: 'NO',
 });
 
-const createDefaultSundryRows = (): SundryRow[] => [
-  { id: 'sun-1', sno: '1', sundryName: 'C.D.', addLess: 'LESS', calcBy: 'PER(%)', calcOn: 'GROSS VALUE', rateAmt: '0.00', amount: '0.00' },
-  { id: 'sun-2', sno: '2', sundryName: 'R.D.', addLess: 'LESS', calcBy: 'AMOUNT', calcOn: 'Manual', rateAmt: '0.00', amount: '0.00' },
-  { id: 'sun-3', sno: '3', sundryName: 'PACKING CHARGES', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', rateAmt: '0.00', amount: '0.00' },
-  { id: 'sun-4', sno: '4', sundryName: 'FREIGHT', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', rateAmt: '0.00', amount: '0.00' },
-];
+const buildDefaultSundryRows = (sundryMasters: SundryMasterOption[]): SundryRow[] => {
+  const defaults = sundryMasters.filter((s) => s.isDefault);
+  const source = defaults.length > 0 ? defaults : sundryMasters.slice(0, 4);
+  if (source.length === 0) {
+    return [
+      {
+        id: `sun-empty-${Date.now()}`,
+        sno: '1',
+        sundryName: '',
+        addLess: 'ADD',
+        calcBy: 'AMOUNT',
+        calcOn: 'Manual',
+        rateAmt: '0.00',
+        amount: '0.00',
+      },
+    ];
+  }
+  return source.map((s, idx) => ({
+    id: `sun-${s.id}-${idx}`,
+    sno: String(idx + 1),
+    sundryName: s.name,
+    addLess: s.addLess,
+    calcBy: s.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT',
+    calcOn: s.calcOn === 'GROSS_VALUE' ? 'GROSS VALUE' : 'Manual',
+    rateAmt: Number(s.defaultRateOrAmt).toFixed(2),
+    amount: s.calcBy === 'AMOUNT' ? Number(s.defaultRateOrAmt).toFixed(2) : '0.00',
+  }));
+};
 
 export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> = ({
   onClose,
@@ -132,17 +121,30 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [suppliers, setSuppliers] = useState<SupplierOption[]>(() => initialCache?.suppliers ?? []);
   const [transports, setTransports] = useState<TransportOption[]>(() => initialCache?.transports ?? []);
   const [brokers, setBrokers] = useState<BrokerOption[]>(() => initialCache?.brokers ?? []);
-  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? ['AHMDABAD']);
+  const [itemsMaster, setItemsMaster] = useState<ItemOption[]>(() => initialCache?.items ?? []);
+  const [unitsMaster, setUnitsMaster] = useState<UnitOption[]>(() => initialCache?.units ?? []);
+  const [paymentModesMaster, setPaymentModesMaster] = useState<PaymentModeOption[]>(
+    () => initialCache?.paymentModes ?? [],
+  );
+  const [sampleTypesMaster, setSampleTypesMaster] = useState<SampleTypeOption[]>(
+    () => initialCache?.sampleTypes ?? [],
+  );
+  const [sundriesMaster, setSundriesMaster] = useState<SundryMasterOption[]>(
+    () => initialCache?.sundryMasters ?? [],
+  );
+  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? []);
   const [defaults, setDefaults] = useState<WorkspaceDefaults>(
     () =>
       initialCache?.defaults ?? {
         transportId: '',
-        transportName: 'DEFAULT TRANSPORT',
+        transportName: '',
         agentId: '',
-        agentName: 'DEFAULT AGENT',
+        agentName: '',
         subAgentId: '',
-        subAgentName: 'DEFAULT AGENT',
-        despatch: 'AHMDABAD',
+        subAgentName: '',
+        despatch: '',
+        unitCode: '',
+        paymentMode: '',
       },
   );
 
@@ -165,37 +167,42 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     partyId: '',
     supplierId: '',
     agentId: initialCache?.defaults.agentId ?? '',
-    agentName: initialCache?.defaults.agentName ?? 'DEFAULT AGENT',
     suppAgentId: '',
-    suppAgentName: '',
-    despatch: initialCache?.defaults.despatch ?? 'AHMDABAD',
+    despatch: initialCache?.defaults.despatch ?? '',
     transportId: initialCache?.defaults.transportId ?? '',
-    transportName: initialCache?.defaults.transportName ?? 'DEFAULT TRANSPORT',
     lrNo: '',
     lrDate: '',
     lrThrough: '',
     totalBales: '0',
-    pymtMode: 'CREDIT',
+    pymtMode: initialCache?.defaults.paymentMode ?? '',
     sideDays: '0',
     sampleType: '',
     rcptDate: '',
     remarks: '',
     subAgentId: initialCache?.defaults.subAgentId ?? '',
-    subAgentName: initialCache?.defaults.subAgentName ?? 'DEFAULT AGENT',
     salesManId: '',
-    salesManName: '',
   }));
 
-  const [items, setItems] = useState<InvoiceItemRow[]>(() => [createEmptyItemRow(1)]);
+  const [items, setItems] = useState<InvoiceItemRow[]>(() => [
+    createEmptyItemRow(1, initialCache?.defaults.unitCode ?? ''),
+  ]);
   const [selectedItemId, setSelectedItemId] = useState<string>(items[0].id);
-  const [sundryRows, setSundryRows] = useState<SundryRow[]>(() => createDefaultSundryRows());
-  const [selectedSundryId, setSelectedSundryId] = useState<string>('sun-1');
+  const [sundryRows, setSundryRows] = useState<SundryRow[]>(() =>
+    buildDefaultSundryRows(initialCache?.sundryMasters ?? []),
+  );
+  const [selectedSundryId, setSelectedSundryId] = useState<string>(() => sundryRows[0]?.id ?? '');
   const [otherCommRem, setOtherCommRem] = useState('');
   const [otherCommAmt, setOtherCommAmt] = useState('0');
 
   const applyNewEntryForm = useCallback(
-    (nextEntryNo: number, billDate: string, resolvedDefaults: WorkspaceDefaults) => {
-      const firstRow = createEmptyItemRow(1);
+    (
+      nextEntryNo: number,
+      billDate: string,
+      resolvedDefaults: WorkspaceDefaults,
+      latestSundryMasters: SundryMasterOption[],
+    ) => {
+      const firstRow = createEmptyItemRow(1, resolvedDefaults.unitCode);
+      const nextSundries = buildDefaultSundryRows(latestSundryMasters);
       setEditingInvoiceId(null);
       setErrorMessage(null);
       setForm({
@@ -205,30 +212,25 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         partyId: '',
         supplierId: '',
         agentId: resolvedDefaults.agentId,
-        agentName: resolvedDefaults.agentName,
         suppAgentId: '',
-        suppAgentName: '',
         despatch: resolvedDefaults.despatch,
         transportId: resolvedDefaults.transportId,
-        transportName: resolvedDefaults.transportName,
         lrNo: '',
         lrDate: '',
         lrThrough: '',
         totalBales: '0',
-        pymtMode: 'CREDIT',
+        pymtMode: resolvedDefaults.paymentMode,
         sideDays: '0',
         sampleType: '',
         rcptDate: '',
         remarks: '',
         subAgentId: resolvedDefaults.subAgentId,
-        subAgentName: resolvedDefaults.subAgentName,
         salesManId: '',
-        salesManName: '',
       });
       setItems([firstRow]);
       setSelectedItemId(firstRow.id);
-      setSundryRows(createDefaultSundryRows());
-      setSelectedSundryId('sun-1');
+      setSundryRows(nextSundries);
+      setSelectedSundryId(nextSundries[0]?.id ?? '');
       setOtherCommRem('');
       setOtherCommAmt('0');
     },
@@ -247,11 +249,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         setSuppliers(data.suppliers);
         setTransports(data.transports);
         setBrokers(data.brokers);
+        setItemsMaster(data.items);
+        setUnitsMaster(data.units);
+        setPaymentModesMaster(data.paymentModes);
+        setSampleTypesMaster(data.sampleTypes);
+        setSundriesMaster(data.sundryMasters);
         setCities(data.cities);
         setDefaults(data.defaults);
 
         if (resetForm) {
-          applyNewEntryForm(data.nextInvoiceEntryNo, data.serverDate, data.defaults);
+          applyNewEntryForm(
+            data.nextInvoiceEntryNo,
+            data.serverDate,
+            data.defaults,
+            data.sundryMasters,
+          );
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unable to connect to backend API.';
@@ -322,51 +334,71 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     [suppliers],
   );
 
-  const transportComboOptions = useMemo<ComboboxOption[]>(
+  const transportSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       transports.map((t) => ({
-        id: t.id,
-        label: t.name,
-        sublabel: t.city ?? undefined,
+        value: t.id,
+        label: t.city ? `${t.name} (${t.city})` : t.name,
       })),
     [transports],
   );
 
-  const agentComboOptions = useMemo<ComboboxOption[]>(
+  const agentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'AGENT')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.city ? `${b.name} (${b.city})` : b.name })),
     [brokers],
   );
 
-  const subAgentComboOptions = useMemo<ComboboxOption[]>(
+  const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT')
         .map((b) => ({
-          id: b.id,
-          label: b.name,
-          sublabel: b.role === 'SUB_AGENT' ? 'Sub Agent' : 'Agent',
+          value: b.id,
+          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (Agent)`,
         })),
     [brokers],
   );
 
-  const suppAgentComboOptions = useMemo<ComboboxOption[]>(
+  const suppAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SUPP_AGENT')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.name })),
     [brokers],
   );
 
-  const salesManComboOptions = useMemo<ComboboxOption[]>(
+  const salesManSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
         .filter((b) => b.role === 'SALESMAN')
-        .map((b) => ({ id: b.id, label: b.name, sublabel: b.city ?? undefined })),
+        .map((b) => ({ value: b.id, label: b.name })),
     [brokers],
   );
+
+  const paymentModeSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const pm of paymentModesMaster) {
+      map.set(pm.name, { value: pm.name, label: pm.name });
+    }
+    if (form.pymtMode && !map.has(form.pymtMode)) {
+      map.set(form.pymtMode, { value: form.pymtMode, label: form.pymtMode });
+    }
+    return Array.from(map.values());
+  }, [paymentModesMaster, form.pymtMode]);
+
+  const sampleTypeSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const st of sampleTypesMaster) {
+      map.set(st.name, { value: st.name, label: st.name });
+    }
+    if (form.sampleType && !map.has(form.sampleType)) {
+      map.set(form.sampleType, { value: form.sampleType, label: form.sampleType });
+    }
+    return Array.from(map.values());
+  }, [sampleTypesMaster, form.sampleType]);
 
   const citySelectOptions = useMemo<string[]>(() => {
     const current = form.despatch.trim().toUpperCase();
@@ -376,47 +408,123 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     return cities;
   }, [cities, form.despatch]);
 
+  const itemSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const it of itemsMaster) {
+      map.set(it.name, { value: it.name, label: it.name });
+    }
+    for (const r of items) {
+      if (r.itemName && !map.has(r.itemName)) {
+        map.set(r.itemName, { value: r.itemName, label: r.itemName });
+      }
+    }
+    return Array.from(map.values());
+  }, [itemsMaster, items]);
+
+  const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const u of unitsMaster) {
+      map.set(u.code, { value: u.code, label: `${u.code} (${u.name})` });
+    }
+    for (const r of items) {
+      if (r.rtOn && !map.has(r.rtOn)) {
+        map.set(r.rtOn, { value: r.rtOn, label: r.rtOn });
+      }
+    }
+    return Array.from(map.values());
+  }, [unitsMaster, items]);
+
+  const sundrySelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const s of sundriesMaster) {
+      map.set(s.name, { value: s.name, label: s.name });
+    }
+    for (const r of sundryRows) {
+      if (r.sundryName && !map.has(r.sundryName)) {
+        map.set(r.sundryName, { value: r.sundryName, label: r.sundryName });
+      }
+    }
+    return Array.from(map.values());
+  }, [sundriesMaster, sundryRows]);
+
+  const itemColumns = useMemo<TableColumn<InvoiceItemRow>[]>(
+    () => [
+      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
+      { key: 'offerNo', header: 'Offer No', widthClass: 'w-20', tabular: true },
+      { key: 'suppOffN', header: 'Supp Off', widthClass: 'w-20', tabular: true },
+      { key: 'caseNo', header: 'Case No', widthClass: 'w-20', tabular: true },
+      {
+        key: 'itemName',
+        header: 'Item Name',
+        widthClass: 'min-w-[165px]',
+        optionItems: itemSelectOptions,
+        emptyOptionLabel: 'Select Item...',
+      },
+      { key: 'descr', header: 'Descr.', widthClass: 'w-24' },
+      { key: 'bales', header: 'Bales', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'meters', header: 'Meters', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      {
+        key: 'rtOn',
+        header: 'RtOn',
+        widthClass: 'w-28',
+        optionItems: unitSelectOptions,
+        emptyOptionLabel: 'Unit...',
+      },
+      { key: 'cdPercent', header: 'CD%', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'amount', header: 'Amount', widthClass: 'w-28', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'forceComplete', header: 'Force Comp.', widthClass: 'w-24', options: ['NO', 'YES'] },
+    ],
+    [itemSelectOptions, unitSelectOptions],
+  );
+
+  const sundryColumns = useMemo<TableColumn<SundryRow>[]>(
+    () => [
+      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
+      {
+        key: 'sundryName',
+        header: 'Sundry Name',
+        widthClass: 'min-w-[160px]',
+        optionItems: sundrySelectOptions,
+        emptyOptionLabel: 'Select Sundry...',
+      },
+      { key: 'addLess', header: 'Add/Less', widthClass: 'w-24', options: ['ADD', 'LESS'] },
+      { key: 'calcBy', header: 'Calc. By', widthClass: 'w-28', options: ['AMOUNT', 'PER(%)'] },
+      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-28', options: ['Manual', 'GROSS VALUE'] },
+      { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-24', align: 'right', tabular: true },
+      { key: 'amount', header: 'Amount', widthClass: 'w-24', align: 'right', tabular: true },
+    ],
+    [sundrySelectOptions],
+  );
+
   const handlePartyChange = (partyId: string) => {
     const selected = parties.find((p) => p.id === partyId);
     setForm((prev) => {
       const next = { ...prev, partyId };
-      if (selected?.city) {
+      if (selected?.city && cities.includes(selected.city.toUpperCase())) {
         next.despatch = selected.city.toUpperCase();
       }
-      if (selected?.defaultTransportId) {
-        const t = transports.find((tr) => tr.id === selected.defaultTransportId);
-        if (t) {
-          next.transportId = t.id;
-          next.transportName = t.name;
-        }
+      if (selected?.defaultTransportId && transports.some((tr) => tr.id === selected.defaultTransportId)) {
+        next.transportId = selected.defaultTransportId;
       }
-      if (selected?.defaultAgentId) {
-        const a = brokers.find((br) => br.id === selected.defaultAgentId);
-        if (a) {
-          next.agentId = a.id;
-          next.agentName = a.name;
-        }
+      if (selected?.defaultAgentId && brokers.some((br) => br.id === selected.defaultAgentId)) {
+        next.agentId = selected.defaultAgentId;
+      }
+      if (selected && selected.creditDays > 0) {
+        next.sideDays = String(selected.creditDays);
       }
       return next;
     });
-    if (selected?.city) {
-      const upperCity = selected.city.toUpperCase();
-      setCities((prev) =>
-        prev.includes(upperCity) ? prev : [...prev, upperCity].sort((a, b) => a.localeCompare(b)),
-      );
-    }
   };
 
   const handleSupplierChange = (supplierId: string) => {
     const selected = suppliers.find((s) => s.id === supplierId);
     setForm((prev) => {
       const next = { ...prev, supplierId };
-      if (selected?.defaultSuppAgentId) {
-        const sa = brokers.find((br) => br.id === selected.defaultSuppAgentId);
-        if (sa) {
-          next.suppAgentId = sa.id;
-          next.suppAgentName = sa.name;
-        }
+      if (selected?.defaultSuppAgentId && brokers.some((br) => br.id === selected.defaultSuppAgentId)) {
+        next.suppAgentId = selected.defaultSuppAgentId;
       }
       return next;
     });
@@ -434,8 +542,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     if (kind === 'party') {
       const newParty: PartyOption = {
         id: record.id,
+        code: null,
         name: record.name,
         city: record.city,
+        state: null,
+        address: null,
+        phone: record.phone,
+        email: null,
+        gstin: record.gstin,
+        pan: null,
+        creditDays: 0,
         defaultTransportId: null,
         defaultAgentId: null,
       };
@@ -449,8 +565,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     } else {
       const newSupplier: SupplierOption = {
         id: record.id,
+        code: null,
         name: record.name,
         city: record.city,
+        state: null,
+        address: null,
+        phone: record.phone,
+        email: null,
+        gstin: record.gstin,
+        pan: null,
         defaultSuppAgentId: null,
       };
       setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
@@ -530,7 +653,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       pcs: pcsStr,
       meters: metersStr,
       rate: String(offerItem.rate),
-      rtOn: offerItem.qtyType || 'MTR',
+      rtOn: offerItem.qtyType || defaults.unitCode,
       cdPercent: '0',
       amount: amountStr,
       forceComplete: 'NO',
@@ -540,17 +663,30 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const applyOfferHeaderDefaults = (offerItem: PendingOfferItemDto) => {
     setForm((prev) => ({
       ...prev,
-      despatch: offerItem.despatch || prev.despatch,
-      transportId: offerItem.transportId || prev.transportId,
-      transportName: offerItem.transportName || prev.transportName,
-      agentId: offerItem.agentId || prev.agentId,
-      agentName: offerItem.agentName || prev.agentName,
-      suppAgentId: offerItem.suppAgentId || prev.suppAgentId,
-      suppAgentName: offerItem.suppAgentName || prev.suppAgentName,
-      subAgentId: offerItem.subAgentId || prev.subAgentId,
-      subAgentName: offerItem.subAgentName || prev.subAgentName,
-      salesManId: offerItem.salesManId || prev.salesManId,
-      salesManName: offerItem.salesManName || prev.salesManName,
+      despatch:
+        offerItem.despatch && cities.includes(offerItem.despatch.toUpperCase())
+          ? offerItem.despatch.toUpperCase()
+          : prev.despatch,
+      transportId:
+        offerItem.transportId && transports.some((t) => t.id === offerItem.transportId)
+          ? offerItem.transportId
+          : prev.transportId,
+      agentId:
+        offerItem.agentId && brokers.some((b) => b.id === offerItem.agentId)
+          ? offerItem.agentId
+          : prev.agentId,
+      suppAgentId:
+        offerItem.suppAgentId && brokers.some((b) => b.id === offerItem.suppAgentId)
+          ? offerItem.suppAgentId
+          : prev.suppAgentId,
+      subAgentId:
+        offerItem.subAgentId && brokers.some((b) => b.id === offerItem.subAgentId)
+          ? offerItem.subAgentId
+          : prev.subAgentId,
+      salesManId:
+        offerItem.salesManId && brokers.some((b) => b.id === offerItem.salesManId)
+          ? offerItem.salesManId
+          : prev.salesManId,
     }));
   };
 
@@ -594,7 +730,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       const next =
         filtered.length > 0
           ? filtered.map((r, i) => ({ ...r, sno: String(i + 1) }))
-          : [createEmptyItemRow(1)];
+          : [createEmptyItemRow(1, defaults.unitCode)];
       setSelectedItemId(next[0].id);
       syncSundryGrossPercentages(next);
       return next;
@@ -637,14 +773,38 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       const nextItems = prev.map((row) => {
         if (row.id !== rowId) return row;
         const updated = { ...row, [key]: value };
-        if (key === 'pcs' || key === 'meters' || key === 'rate' || key === 'rtOn' || key === 'cdPercent') {
+        if (key === 'itemName' && value) {
+          const matched = itemsMaster.find((it) => it.name === value);
+          if (matched) {
+            if (matched.defaultCut !== null && !updated.cut) {
+              updated.cut = String(matched.defaultCut);
+            }
+            if (matched.defaultRate > 0 && !updated.rate) {
+              updated.rate = String(matched.defaultRate);
+            }
+            if (
+              matched.defaultRateOn &&
+              unitsMaster.some((u) => u.code === matched.defaultRateOn)
+            ) {
+              updated.rtOn = matched.defaultRateOn;
+            }
+          }
+        }
+        if (
+          key === 'itemName' ||
+          key === 'pcs' ||
+          key === 'meters' ||
+          key === 'rate' ||
+          key === 'rtOn' ||
+          key === 'cdPercent'
+        ) {
           const qty = updated.rtOn === 'PCS' ? parseFloat(updated.pcs) || 0 : parseFloat(updated.meters) || 0;
           const rate = parseFloat(updated.rate) || 0;
           const cd = parseFloat(updated.cdPercent) || 0;
           const raw = qty * rate * (1 - cd / 100);
           if (qty > 0 && rate > 0) {
             updated.amount = raw.toFixed(2);
-          } else {
+          } else if (key !== 'itemName') {
             updated.amount = '';
           }
         }
@@ -662,11 +822,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       prev.map((r) => {
         if (r.id !== rowId) return r;
         const updated = { ...r, [key]: value };
-        if (key === 'rateAmt' || key === 'calcBy' || key === 'calcOn') {
+        if (key === 'sundryName' && value) {
+          const matched = sundriesMaster.find((s) => s.name === value);
+          if (matched) {
+            updated.addLess = matched.addLess;
+            updated.calcBy = matched.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT';
+            updated.calcOn = matched.calcOn === 'GROSS_VALUE' ? 'GROSS VALUE' : 'Manual';
+            updated.rateAmt = Number(matched.defaultRateOrAmt).toFixed(2);
+          }
+        }
+        if (key === 'sundryName' || key === 'rateAmt' || key === 'calcBy' || key === 'calcOn') {
           const rateVal = parseFloat(updated.rateAmt) || 0;
           if (updated.calcBy === 'PER(%)' && updated.calcOn.toUpperCase() === 'GROSS VALUE') {
             updated.amount = ((currentGross * rateVal) / 100).toFixed(2);
-          } else if (updated.calcBy === 'AMOUNT' && key === 'rateAmt') {
+          } else if (updated.calcBy === 'AMOUNT' && (key === 'rateAmt' || key === 'sundryName')) {
             updated.amount = rateVal.toFixed(2);
           }
         }
@@ -694,25 +863,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       partyId: inv.partyId,
       supplierId: inv.supplierId,
       agentId: inv.agentId ?? '',
-      agentName: inv.agent?.name ?? defaults.agentName,
       suppAgentId: inv.suppAgentId ?? '',
-      suppAgentName: inv.suppAgent?.name ?? '',
-      despatch: inv.despatch ?? defaults.despatch,
+      despatch: inv.despatch ?? '',
       transportId: inv.transportId ?? '',
-      transportName: inv.transport?.name ?? defaults.transportName,
       lrNo: inv.lrNo ?? '',
       lrDate: inv.lrDate ? inv.lrDate.slice(0, 10) : '',
       lrThrough: inv.lrThrough ?? '',
       totalBales: String(inv.totalBales ?? 0),
-      pymtMode: inv.paymentMode || 'CREDIT',
+      pymtMode: inv.paymentMode || defaults.paymentMode,
       sideDays: String(inv.sideDays ?? 0),
       sampleType: inv.sampleType ?? '',
       rcptDate: inv.rcptDate ? inv.rcptDate.slice(0, 10) : '',
       remarks: inv.remarks ?? '',
       subAgentId: inv.subAgentId ?? '',
-      subAgentName: inv.subAgent?.name ?? defaults.subAgentName,
       salesManId: inv.salesManId ?? '',
-      salesManName: inv.salesMan?.name ?? '',
     });
 
     if (inv.items.length > 0) {
@@ -730,7 +894,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         pcs: String(item.pcs),
         meters: String(item.meters),
         rate: String(item.rate),
-        rtOn: item.rateOn || 'MTR',
+        rtOn: item.rateOn || defaults.unitCode,
         cdPercent: String(item.cdPercent),
         amount: String(item.amount),
         forceComplete: item.offerItem?.isCleared ? 'YES' : 'NO',
@@ -738,7 +902,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       setItems(mappedItems);
       setSelectedItemId(mappedItems[0].id);
     } else {
-      const empty = createEmptyItemRow(1);
+      const empty = createEmptyItemRow(1, defaults.unitCode);
       setItems([empty]);
       setSelectedItemId(empty.id);
     }
@@ -757,8 +921,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       setSundryRows(mappedSundry);
       setSelectedSundryId(mappedSundry[0].id);
     } else {
-      setSundryRows(createDefaultSundryRows());
-      setSelectedSundryId('sun-1');
+      const nextSundries = buildDefaultSundryRows(sundriesMaster);
+      setSundryRows(nextSundries);
+      setSelectedSundryId(nextSundries[0]?.id ?? '');
     }
 
     setOtherCommRem(inv.otherCommRem ?? '');
@@ -798,25 +963,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           partyId: form.partyId,
           supplierId: form.supplierId,
           agentId: form.agentId || null,
-          agentName: form.agentName,
           suppAgentId: form.suppAgentId || null,
-          suppAgentName: form.suppAgentName,
-          despatch: form.despatch,
+          despatch: form.despatch || null,
           transportId: form.transportId || null,
-          transportName: form.transportName,
           lrNo: form.lrNo,
           lrDate: form.lrDate || null,
           lrThrough: form.lrThrough,
           totalBales: form.totalBales,
-          paymentMode: form.pymtMode,
+          paymentMode: form.pymtMode || defaults.paymentMode,
           sideDays: form.sideDays,
-          sampleType: form.sampleType,
+          sampleType: form.sampleType || null,
           rcptDate: form.rcptDate || null,
           remarks: form.remarks,
           subAgentId: form.subAgentId || null,
-          subAgentName: form.subAgentName,
           salesManId: form.salesManId || null,
-          salesManName: form.salesManName,
           otherCommRem,
           otherCommAmt,
           items,
@@ -876,12 +1036,12 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const handleAction = (action: WorkspaceActionId) => {
     if (action === 'close') {
-      applyNewEntryForm(Number(form.entryNo) || 1, getLocalTodayIso(), defaults);
+      applyNewEntryForm(Number(form.entryNo) || 1, getLocalTodayIso(), defaults, sundriesMaster);
       onClose();
       return;
     }
     if (action === 'add') {
-      const next = createEmptyItemRow(items.length + 1);
+      const next = createEmptyItemRow(items.length + 1, defaults.unitCode);
       setItems((prev) => [...prev, next]);
       setSelectedItemId(next.id);
       onStatusToast(`Added Finish Sales Invoice row #${items.length + 1}.`);
@@ -1003,33 +1163,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               actionSlot={createPlusButton('supplier', 'Supplier')}
               className="col-span-2"
             />
-            <EditableCombobox
+            <FormField
               id="inv-agent"
               label="Agent Name"
-              value={form.agentName}
-              options={agentComboOptions}
-              placeholder="Select or edit agent"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  agentName: val,
-                  agentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.agentId}
+              onChange={updateField('agentId')}
+              optionItems={agentSelectOptions}
+              emptyOptionLabel="Select Agent..."
             />
-            <EditableCombobox
+            <FormField
               id="inv-supp-agent"
               label="Supp Agent"
-              value={form.suppAgentName}
-              options={suppAgentComboOptions}
-              placeholder="Optional"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  suppAgentName: val,
-                  suppAgentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.suppAgentId}
+              onChange={updateField('suppAgentId')}
+              optionItems={suppAgentSelectOptions}
+              emptyOptionLabel="Select Supp Agent..."
             />
           </div>
         </Card>
@@ -1043,6 +1191,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.despatch}
               onChange={updateField('despatch')}
               options={citySelectOptions}
+              emptyOptionLabel="Select City..."
             />
             <FormField
               id="inv-bales"
@@ -1051,20 +1200,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('totalBales')}
               tabular
             />
-            <EditableCombobox
+            <FormField
               id="inv-transport"
               label="Transport"
-              value={form.transportName}
-              options={transportComboOptions}
-              placeholder="Select or edit transport"
+              value={form.transportId}
+              onChange={updateField('transportId')}
+              optionItems={transportSelectOptions}
+              emptyOptionLabel="Select Transport..."
               className="col-span-2"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  transportName: val,
-                  transportId: opt ? opt.id : '',
-                }))
-              }
             />
             <FormField
               id="inv-lr-no"
@@ -1098,7 +1241,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Payment Mode"
               value={form.pymtMode}
               onChange={updateField('pymtMode')}
-              optionItems={PAYMENT_MODE_OPTIONS}
+              optionItems={paymentModeSelectOptions}
+              emptyOptionLabel="Select Mode..."
             />
             <FormField
               id="inv-side-days"
@@ -1120,34 +1264,24 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Sample Type"
               value={form.sampleType}
               onChange={updateField('sampleType')}
+              optionItems={sampleTypeSelectOptions}
+              emptyOptionLabel="Select Sample..."
             />
-            <EditableCombobox
+            <FormField
               id="inv-sub-agent"
               label="Sub Agent"
-              value={form.subAgentName}
-              options={subAgentComboOptions}
-              placeholder="Select or edit sub agent"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  subAgentName: val,
-                  subAgentId: opt ? opt.id : '',
-                }))
-              }
+              value={form.subAgentId}
+              onChange={updateField('subAgentId')}
+              optionItems={subAgentSelectOptions}
+              emptyOptionLabel="Select Sub Agent..."
             />
-            <EditableCombobox
+            <FormField
               id="inv-salesman"
               label="Sales Man"
-              value={form.salesManName}
-              options={salesManComboOptions}
-              placeholder="Optional"
-              onChange={(val, opt) =>
-                setForm((prev) => ({
-                  ...prev,
-                  salesManName: val,
-                  salesManId: opt ? opt.id : '',
-                }))
-              }
+              value={form.salesManId}
+              onChange={updateField('salesManId')}
+              optionItems={salesManSelectOptions}
+              emptyOptionLabel="Select Sales Man..."
             />
             <FormField
               id="inv-remarks"
@@ -1179,7 +1313,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       <Card>
         <CardHeader
           title="Invoice Line Items"
-          subtitle="Amounts auto-calculate from Rate × Pcs/Meters minus CD%"
+          subtitle="Items & Units loaded from database masters; amounts auto-calculate"
           icon="inventory"
           action={
             <div className="flex items-center gap-3">
@@ -1201,7 +1335,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           }
         />
         <DataTable
-          columns={ITEM_COLUMNS}
+          columns={itemColumns}
           rows={items}
           selectedRowId={selectedItemId}
           onSelectRow={setSelectedItemId}
@@ -1213,13 +1347,51 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       {/* Sundry Charges + Net Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-8">
-          <CardHeader title="Sundry Charges & Discounts" subtitle="C.D., R.D., Packing & Freight adjustments" icon="tune" />
+          <CardHeader
+            title="Sundry Charges & Discounts"
+            subtitle="Sundry types strictly loaded from Sundry Master"
+            icon="tune"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                icon="add"
+                onClick={() => {
+                  const nextId = `sun-${Date.now()}`;
+                  setSundryRows((prev) => [
+                    ...prev,
+                    {
+                      id: nextId,
+                      sno: String(prev.length + 1),
+                      sundryName: '',
+                      addLess: 'ADD',
+                      calcBy: 'AMOUNT',
+                      calcOn: 'Manual',
+                      rateAmt: '0.00',
+                      amount: '0.00',
+                    },
+                  ]);
+                  setSelectedSundryId(nextId);
+                }}
+              >
+                Add Sundry
+              </Button>
+            }
+          />
           <DataTable
-            columns={SUNDRY_COLUMNS}
+            columns={sundryColumns}
             rows={sundryRows}
             selectedRowId={selectedSundryId}
             onSelectRow={setSelectedSundryId}
             onCellChange={handleSundryChange}
+            onDeleteRow={(rowId) => {
+              if (sundryRows.length <= 1) return;
+              const remaining = sundryRows
+                .filter((r) => r.id !== rowId)
+                .map((r, i) => ({ ...r, sno: String(i + 1) }));
+              setSundryRows(remaining);
+              setSelectedSundryId(remaining[0].id);
+            }}
           />
         </Card>
 

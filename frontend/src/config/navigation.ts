@@ -2,8 +2,22 @@ export type ScreenId =
   | 'dashboard'
   | 'finish-offer'
   | 'finish-sales-invoice'
+  | 'masters'
   | 'payment-advise'
   | 'goods-return-advise';
+
+export type MasterTabId =
+  | 'party'
+  | 'supplier'
+  | 'item'
+  | 'city'
+  | 'unit'
+  | 'transport'
+  | 'broker'
+  | 'payment-mode'
+  | 'sample-type'
+  | 'sundry'
+  | 'narration';
 
 export interface NavEntryItem {
   id: string;
@@ -13,6 +27,7 @@ export interface NavEntryItem {
   shortcut?: string;
   category: 'Overview' | 'Data Entry' | 'Masters' | 'Reports & Utilities';
   targetScreen?: ScreenId;
+  masterTab?: MasterTabId;
 }
 
 export const SCREEN_META: Record<
@@ -36,6 +51,12 @@ export const SCREEN_META: Record<
     subtitle: 'Bill dispatch items, bales, sundry charges & net receivables',
     icon: 'receipt_long',
     badge: 'Ctrl+F',
+  },
+  masters: {
+    title: 'Master Registers',
+    subtitle: 'Manage interconnected database masters for orders, billing, units & parties',
+    icon: 'database',
+    badge: 'Ctrl+A / B / D',
   },
   'payment-advise': {
     title: 'Payment Advise',
@@ -80,6 +101,15 @@ export const PRIMARY_NAV_ITEMS: NavEntryItem[] = [
     targetScreen: 'finish-sales-invoice',
   },
   {
+    id: 'masters',
+    label: 'All Masters',
+    description: 'Feed parties, items, units, cities & more',
+    icon: 'database',
+    category: 'Masters',
+    targetScreen: 'masters',
+    masterTab: 'party',
+  },
+  {
     id: 'payment-advise',
     label: 'Payment Advise',
     description: 'Bill adjustments & mode',
@@ -99,16 +129,25 @@ export const PRIMARY_NAV_ITEMS: NavEntryItem[] = [
   },
 ];
 
+export const MASTER_NAV_ITEMS: NavEntryItem[] = [
+  { id: 'party-master', label: 'Party Master', icon: 'person', shortcut: 'Ctrl+A', category: 'Masters', targetScreen: 'masters', masterTab: 'party' },
+  { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters', targetScreen: 'masters', masterTab: 'supplier' },
+  { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters', targetScreen: 'masters', masterTab: 'item' },
+  { id: 'city-master', label: 'City / Despatch Master', icon: 'location_city', category: 'Masters', targetScreen: 'masters', masterTab: 'city' },
+  { id: 'unit-master', label: 'Unit Master (cm, m, mtr)', icon: 'straighten', category: 'Masters', targetScreen: 'masters', masterTab: 'unit' },
+  { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters', targetScreen: 'masters', masterTab: 'transport' },
+  { id: 'broker-master', label: 'Broker / Agent Master', icon: 'handshake', category: 'Masters', targetScreen: 'masters', masterTab: 'broker' },
+  { id: 'payment-mode-master', label: 'Payment Mode Master', icon: 'credit_card', category: 'Masters', targetScreen: 'masters', masterTab: 'payment-mode' },
+  { id: 'sample-type-master', label: 'Sample Type Master', icon: 'style', category: 'Masters', targetScreen: 'masters', masterTab: 'sample-type' },
+  { id: 'sundry-master', label: 'Sundry Charge Master', icon: 'tune', category: 'Masters', targetScreen: 'masters', masterTab: 'sundry' },
+  { id: 'narration-master', label: 'Terms & Narration Master', icon: 'notes', category: 'Masters', targetScreen: 'masters', masterTab: 'narration' },
+];
+
 export const COMMAND_PALETTE_ITEMS: NavEntryItem[] = [
   ...PRIMARY_NAV_ITEMS,
-  { id: 'party-master', label: 'Party Master', icon: 'person', shortcut: 'Ctrl+A', category: 'Masters' },
-  { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters' },
-  { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters' },
-  { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters' },
-  { id: 'broker-master', label: 'Broker Master', icon: 'handshake', category: 'Masters' },
+  ...MASTER_NAV_ITEMS,
   { id: 'mill-master', label: 'Mill / Weaver Master', icon: 'factory', category: 'Masters' },
   { id: 'account-master', label: 'Account / Ledger Master', icon: 'account_balance', category: 'Masters' },
-  { id: 'narration-master', label: 'Narration Master', icon: 'notes', category: 'Masters' },
   { id: 'opening-balance', label: 'Opening Balance', icon: 'balance', category: 'Masters' },
   { id: 'company-profile', label: 'Company Profile', icon: 'domain', category: 'Masters' },
   { id: 'yarn-order', label: 'Yarn Order', icon: 'gesture', category: 'Data Entry' },

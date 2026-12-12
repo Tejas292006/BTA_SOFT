@@ -148,22 +148,21 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="quick-master-city" className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                City
+                City (from City Master)
               </label>
-              <input
+              <select
                 id="quick-master-city"
-                type="text"
-                list="quick-master-city-list"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. SURAT"
-                className="w-full h-9 rounded-lg border border-slate-200 px-2.5 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
-              />
-              <datalist id="quick-master-city-list">
+                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+              >
+                <option value="">Select City...</option>
                 {existingCities.map((c) => (
-                  <option key={c} value={c} />
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
 
             <div className="flex flex-col gap-1">
