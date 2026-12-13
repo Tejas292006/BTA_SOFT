@@ -118,6 +118,7 @@ export interface WorkspaceDefaults {
 export interface WorkspaceContextData {
   nextOfferEntryNo: number;
   nextInvoiceEntryNo: number;
+  nextPaymentEntryNo: number;
   serverDate: string;
   parties: PartyOption[];
   suppliers: SupplierOption[];
@@ -205,6 +206,7 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
     const next: WorkspaceContextData = {
       nextOfferEntryNo: Number(data.nextOfferEntryNo ?? data.nextEntryNo) || 1,
       nextInvoiceEntryNo: Number(data.nextInvoiceEntryNo) || 1,
+      nextPaymentEntryNo: Number(data.nextPaymentEntryNo) || 1,
       serverDate: data.serverDate || getLocalTodayIso(),
       parties: data.parties ?? [],
       suppliers: data.suppliers ?? [],
@@ -308,6 +310,7 @@ export function applyCreatedMasterToCache(
 export function updateCachedEntryNumbers(patch: {
   nextOfferEntryNo?: number;
   nextInvoiceEntryNo?: number;
+  nextPaymentEntryNo?: number;
 }): void {
   if (!cachedWorkspace) return;
   cachedWorkspace = {
@@ -315,6 +318,9 @@ export function updateCachedEntryNumbers(patch: {
     ...(patch.nextOfferEntryNo !== undefined ? { nextOfferEntryNo: patch.nextOfferEntryNo } : {}),
     ...(patch.nextInvoiceEntryNo !== undefined
       ? { nextInvoiceEntryNo: patch.nextInvoiceEntryNo }
+      : {}),
+    ...(patch.nextPaymentEntryNo !== undefined
+      ? { nextPaymentEntryNo: patch.nextPaymentEntryNo }
       : {}),
   };
   notifyListeners(cachedWorkspace);

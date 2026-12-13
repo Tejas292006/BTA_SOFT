@@ -27,6 +27,9 @@ export interface SavedInvoiceDto {
   otherCommRem: string | null;
   otherCommAmt: string | number;
   netAmount: string | number;
+  paidAmount?: string | number;
+  balanceAmount?: string | number;
+  status?: string;
   party: { id: string; name: string; city: string | null };
   supplier: { id: string; name: string; city: string | null };
   transport: { id: string; name: string; city: string | null } | null;
@@ -211,6 +214,9 @@ export const SavedInvoicesModal: React.FC<SavedInvoicesModalProps> = ({
                     <th className="px-3 py-2.5">Supplier</th>
                     <th className="px-3 py-2.5">Despatch</th>
                     <th className="px-3 py-2.5 text-right">Net Amt</th>
+                    <th className="px-3 py-2.5 text-right">Paid</th>
+                    <th className="px-3 py-2.5 text-right">Due</th>
+                    <th className="px-3 py-2.5">Status</th>
                     <th className="px-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -231,6 +237,29 @@ export const SavedInvoicesModal: React.FC<SavedInvoicesModalProps> = ({
                       <td className="px-3 py-2 text-slate-600">{inv.despatch ?? '—'}</td>
                       <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
                         ₹{Number(inv.netAmount).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-emerald-700">
+                        ₹{Number(inv.paidAmount ?? 0).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-semibold text-amber-700">
+                        ₹{Number(inv.balanceAmount ?? inv.netAmount).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge
+                          tone={
+                            inv.status === 'SETTLED'
+                              ? 'emerald'
+                              : inv.status === 'PARTIAL'
+                              ? 'amber'
+                              : 'neutral'
+                          }
+                        >
+                          {inv.status === 'SETTLED'
+                            ? 'SETTLED'
+                            : inv.status === 'PARTIAL'
+                            ? 'PARTIAL'
+                            : 'UNPAID'}
+                        </Badge>
                       </td>
                       <td className="px-3 py-2 text-right">
                         <div className="inline-flex items-center gap-1.5">

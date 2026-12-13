@@ -49,7 +49,7 @@ const MODULE_CARDS: Array<{
     icon: 'payments',
     shortcut: 'Ctrl+M',
     accentClass: 'bg-amber-50 text-amber-700',
-    badgeText: 'Entry #1529',
+    badgeText: 'Next Entry #1',
   },
   {
     id: 'goods-return-advise',
@@ -83,11 +83,15 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   const [nextInvoiceEntryNo, setNextInvoiceEntryNo] = useState<number | null>(
     initialCache?.nextInvoiceEntryNo ?? null,
   );
+  const [nextPaymentEntryNo, setNextPaymentEntryNo] = useState<number | null>(
+    initialCache?.nextPaymentEntryNo ?? null,
+  );
 
   useEffect(() => {
     const unsubscribe = subscribeWorkspaceContext((data) => {
       setNextOfferEntryNo(data.nextOfferEntryNo);
       setNextInvoiceEntryNo(data.nextInvoiceEntryNo);
+      setNextPaymentEntryNo(data.nextPaymentEntryNo);
     });
     void fetchWorkspaceContext().catch(() => {});
     return unsubscribe;
@@ -180,6 +184,8 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     ? `Next Entry #${nextOfferEntryNo}`
                     : mod.id === 'finish-sales-invoice' && nextInvoiceEntryNo !== null
                     ? `Next Entry #${nextInvoiceEntryNo}`
+                    : mod.id === 'payment-advise' && nextPaymentEntryNo !== null
+                    ? `Next Entry #${nextPaymentEntryNo}`
                     : mod.badgeText}
                 </Badge>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 group-hover:translate-x-0.5 transition-transform">

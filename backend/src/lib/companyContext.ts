@@ -118,6 +118,7 @@ export interface WorkspaceSnapshot {
   financialYearLabel: string;
   nextOfferEntryNo: number;
   nextInvoiceEntryNo: number;
+  nextPaymentEntryNo: number;
   parties: MasterPartyDto[];
   suppliers: MasterSupplierDto[];
   transports: MasterTransportDto[];
@@ -230,6 +231,7 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
     const [
       offerAgg,
       invoiceAgg,
+      paymentAgg,
       parties,
       suppliers,
       transports,
@@ -247,6 +249,10 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
         _max: { entryNo: true },
       }),
       prisma.finishSalesInvoice.aggregate({
+        where: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
+        _max: { entryNo: true },
+      }),
+      prisma.paymentAdvise.aggregate({
         where: { companyId: ctx.companyId, financialYearId: ctx.financialYearId },
         _max: { entryNo: true },
       }),
@@ -426,6 +432,7 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       financialYearLabel: ctx.financialYearLabel,
       nextOfferEntryNo: (offerAgg._max.entryNo ?? 0) + 1,
       nextInvoiceEntryNo: (invoiceAgg._max.entryNo ?? 0) + 1,
+      nextPaymentEntryNo: (paymentAgg._max.entryNo ?? 0) + 1,
       parties,
       suppliers,
       transports,
@@ -494,6 +501,20 @@ export async function getNextFinishSalesInvoiceEntryNo(
   financialYearId: string,
 ): Promise<number> {
   const agg = await prisma.finishSalesInvoice.aggregate({
+    where: { companyId, financialYearId },
+    _max: { entryNo: true },
+  });
+  return (agg._max.entryNo ?? 0) + 1;
+}
+
+/**
+ * Returns the next sequential Payment Advise entry number (starting at 1).
+ */
+export async function getNextPaymentAdviseEntryNo(
+  companyId: string,
+  financialYearId: string,
+): Promise<number> {
+  const agg = await prisma.paymentAdvise.aggregate({
     where: { companyId, financialYearId },
     _max: { entryNo: true },
   });

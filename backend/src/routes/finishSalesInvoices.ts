@@ -18,6 +18,7 @@ import {
   toUnitType,
 } from '../lib/masterResolvers.js';
 import { recomputeOfferStatuses } from '../lib/offerStatus.js';
+import { recomputeInvoicePaymentStatuses } from '../lib/paymentStatus.js';
 import { prisma } from '../lib/prisma.js';
 
 export const finishSalesInvoicesRouter = Router();
@@ -582,6 +583,7 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
         if (allAffectedOfferIds.length > 0) {
           await recomputeOfferStatuses(tx, allAffectedOfferIds);
         }
+        await recomputeInvoicePaymentStatuses(tx, [id]);
 
         return invoice;
       },

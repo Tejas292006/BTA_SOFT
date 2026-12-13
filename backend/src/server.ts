@@ -6,6 +6,7 @@ import { finishOffersRouter } from './routes/finishOffers.js';
 import { finishSalesInvoicesRouter } from './routes/finishSalesInvoices.js';
 import { healthRouter } from './routes/health.js';
 import { mastersRouter } from './routes/masters.js';
+import { paymentAdvisesRouter } from './routes/paymentAdvises.js';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 5000);
@@ -18,6 +19,7 @@ app.use('/api/entries', entriesRouter);
 app.use('/api/masters', mastersRouter);
 app.use('/api/finish-offers', finishOffersRouter);
 app.use('/api/finish-sales-invoices', finishSalesInvoicesRouter);
+app.use('/api/payment-advises', paymentAdvisesRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   const message = err instanceof Error ? err.message : 'Internal server error';

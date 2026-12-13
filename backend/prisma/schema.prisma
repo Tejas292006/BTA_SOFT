@@ -518,8 +518,9 @@ model FinishOffer {
   subAgent      Broker?       @relation("OfferSubAgent", fields: [subAgentId], references: [id], onDelete: SetNull)
   salesMan      Broker?       @relation("OfferSalesMan", fields: [salesManId], references: [id], onDelete: SetNull)
 
-  items FinishOfferItem[]
-  terms FinishOfferTerm[]
+  items       FinishOfferItem[]
+  terms       FinishOfferTerm[]
+  paymentAdjs PaymentAdviseAdjustment[]
 
   @@unique([companyId, financialYearId, entryNo])
   @@index([companyId, financialYearId, offerDate])
@@ -719,6 +720,8 @@ model PaymentAdviseAdjustment {
   paymentAdviseId String
   srNo            Int
   adjustmentType  AdjustmentType @default(AGAINST_BILL)
+  offerId         String?
+  offerNo         String?
   invoiceId       String?
   billNo          String?
   billDate        DateTime?
@@ -727,9 +730,11 @@ model PaymentAdviseAdjustment {
   remark          String?
 
   paymentAdvise PaymentAdvise       @relation(fields: [paymentAdviseId], references: [id], onDelete: Cascade)
+  offer         FinishOffer?        @relation(fields: [offerId], references: [id], onDelete: SetNull)
   invoice       FinishSalesInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@unique([paymentAdviseId, srNo])
+  @@index([offerId])
   @@index([invoiceId])
 }
 
