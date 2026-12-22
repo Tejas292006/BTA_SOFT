@@ -15,6 +15,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface TransportMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 const EMPTY_FORM = {
@@ -32,6 +33,7 @@ const EMPTY_FORM = {
 export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Transport "${form.name.trim().toUpperCase()}" in database.`
@@ -185,6 +188,7 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Transport.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Transport "${form.name}" from database.`);
       resetForm();
     } catch (err) {

@@ -45,7 +45,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   onKeyDown,
   hintTitle,
 }) => {
-  const baseInput = `w-full h-7 rounded-md border text-xs px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
+  const baseInput = `w-full min-h-[34px] h-[34px] rounded-md border text-[13px] leading-snug px-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
     readOnly
@@ -61,21 +61,34 @@ export const FormField: React.FC<FormFieldProps> = ({
     ? options.map((opt) => ({ value: opt, label: opt }))
     : undefined;
 
+  const selectedLabel = normalizedOptions
+    ? normalizedOptions.find((opt) => opt.value === value)?.label ?? value
+    : value;
+  const effectiveTitle = selectedLabel
+    ? hintTitle
+      ? `${selectedLabel} — ${hintTitle}`
+      : selectedLabel
+    : hintTitle;
+
   return (
-    <div className={`flex flex-col gap-0.5 ${className}`}>
-      <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 leading-tight truncate">
+    <div className={`flex flex-col gap-1 min-w-0 ${className}`}>
+      <label
+        htmlFor={id}
+        title={label}
+        className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 leading-tight truncate"
+      >
         {label}
       </label>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 min-w-0">
         {normalizedOptions ? (
           <select
             id={id}
             value={value}
             disabled={readOnly}
-            title={hintTitle}
+            title={effectiveTitle}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
-            className={`${baseInput} flex-1 min-w-0`}
+            className={`${baseInput} flex-1 min-w-0 pr-6`}
           >
             {emptyOptionLabel !== undefined && (
               <option value="">{emptyOptionLabel}</option>
@@ -92,7 +105,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             type={type}
             value={value}
             readOnly={readOnly}
-            title={hintTitle}
+            title={effectiveTitle}
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}

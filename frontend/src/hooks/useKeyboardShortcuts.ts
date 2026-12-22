@@ -6,6 +6,7 @@ interface UseKeyboardShortcutsOptions {
   onTogglePalette: () => void;
   onClosePalette: () => void;
   onNavigate: (screen: ScreenId, masterTab?: MasterTabId) => void;
+  onEscapeBack?: () => void;
   onStatusToast: (message: string) => void;
 }
 
@@ -17,6 +18,7 @@ export function useKeyboardShortcuts({
   onTogglePalette,
   onClosePalette,
   onNavigate,
+  onEscapeBack,
   onStatusToast,
 }: UseKeyboardShortcutsOptions) {
   useEffect(() => {
@@ -24,6 +26,8 @@ export function useKeyboardShortcuts({
       if (e.key === 'Escape') {
         if (isPaletteOpen) {
           onClosePalette();
+        } else if (onEscapeBack) {
+          onEscapeBack();
         } else {
           onNavigate('dashboard');
         }
@@ -89,5 +93,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPaletteOpen, onTogglePalette, onClosePalette, onNavigate, onStatusToast]);
+  }, [isPaletteOpen, onTogglePalette, onClosePalette, onNavigate, onEscapeBack, onStatusToast]);
 }

@@ -5,6 +5,8 @@ import { Card, CardHeader } from '../../components/ui/Card';
 import { DataTable, TableColumn } from '../../components/ui/DataTable';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   applyCreatedMasterToCache,
   BrokerOption,
@@ -14,6 +16,7 @@ import {
   ItemOption,
   NarrationOption,
   PartyOption,
+  subscribeWorkspaceContext,
   SupplierOption,
   toPartyOptionFromRecord,
   toSupplierOptionFromRecord,
@@ -22,7 +25,6 @@ import {
   updateCachedEntryNumbers,
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
-import { F2CreatedResult, F2MasterKind, F2QuickMasterModal } from '../masters/F2QuickMasterModal';
 import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from './QuickMasterModal';
 import { SavedOfferDto, SavedOffersModal } from './SavedOffersModal';
 
@@ -100,35 +102,19 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
-  const [f2Target, setF2Target] = useState<{ kind: F2MasterKind; rowId?: string; termIdx?: number } | null>(null);
   const [isSavedOffersOpen, setIsSavedOffersOpen] = useState(false);
+  const { openF2Master } = useF2Navigation();
 
-  const openF2OnKey = (kind: F2MasterKind, rowId?: string, termIdx?: number) =>
-    (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        setF2Target({ kind, rowId, termIdx });
-      }
-    };
-
-  const handleF2Created = async (result: F2CreatedResult) => {
-    const fresh = await fetchWorkspaceContext(true);
-    setParties(fresh.parties);
-    setSuppliers(fresh.suppliers);
-    setTransports(fresh.transports);
-    setBrokers(fresh.brokers);
-    setItemsMaster(fresh.items);
-    setUnitsMaster(fresh.units);
-    setNarrationsMaster(fresh.narrations);
-    setCities(fresh.cities);
-    setDefaults(fresh.defaults);
-
-    const rec = result.item;
+  const applyF2Selection = (
+    kind: F2FieldKind,
+    rec: Record<string, unknown>,
+    rowId?: string,
+    termIdx?: number,
+  ) => {
     const id = String(rec.id ?? '');
     const name = String(rec.name ?? '');
-    const target = f2Target;
 
-    switch (result.kind) {
+    switch (kind) {
       case 'party':
         setForm((prev) => ({
           ...prev,
@@ -164,32 +150,44 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         setForm((prev) => ({ ...prev, despatch: name }));
         break;
       case 'item':
-        if (target?.rowId) {
-          setRows((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, itemName: name } : r)));
+        if (rowId) {
+          setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, itemName: name } : r)));
         }
         break;
       case 'cut':
-        if (target?.rowId) {
-          setRows((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, cut: name } : r)));
+        if (rowId) {
+          setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, cut: name } : r)));
         }
         break;
       case 'unit':
-        if (target?.rowId) {
+        if (rowId) {
           const code = String(rec.code ?? name);
-          setRows((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, qtyType: code } : r)));
+          setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, qtyType: code } : r)));
         }
         break;
       case 'narration':
-        if (target?.termIdx !== undefined) {
+        if (termIdx !== undefined) {
           const text = String(rec.body ?? rec.title ?? '');
-          setTerms((prev) => prev.map((t, i) => (i === target.termIdx ? text : t)));
+          setTerms((prev) => prev.map((t, i) => (i === termIdx ? text : t)));
         }
         break;
       default:
         break;
     }
-    onStatusToast(`Added new ${result.kind} via F2 and selected it.`);
+    onStatusToast(`Saved ${kind} in Master and resumed Finish Offer.`);
   };
+
+  const openF2OnKey = (kind: F2FieldKind, rowId?: string, termIdx?: number) =>
+    (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        openF2Master({
+          fieldKind: kind,
+          returnFocusId: e.currentTarget.id || undefined,
+          onSelectCreated: (rec) => applyF2Selection(kind, rec, rowId, termIdx),
+        });
+      }
+    };
 
   const [form, setForm] = useState(() => ({
     entryNo: String(initialCache?.nextOfferEntryNo ?? 1),
@@ -285,6 +283,22 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   useEffect(() => {
     void loadFinishOfferContext(true, !getCachedWorkspaceContext());
   }, [loadFinishOfferContext]);
+
+  useEffect(
+    () =>
+      subscribeWorkspaceContext((data) => {
+        setParties(data.parties);
+        setSuppliers(data.suppliers);
+        setTransports(data.transports);
+        setBrokers(data.brokers);
+        setItemsMaster(data.items);
+        setUnitsMaster(data.units);
+        setNarrationsMaster(data.narrations);
+        setCities(data.cities);
+        setDefaults(data.defaults);
+      }),
+    [],
+  );
 
   const totals = useMemo(() => {
     const totalPcs = rows.reduce((sum, r) => sum + (parseFloat(r.pcs) || 0), 0);
@@ -404,18 +418,18 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[170px]',
+        widthClass: 'min-w-[200px]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: 'Select Item...',
       },
-      { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'shadeDet', header: 'Shade Det.', widthClass: 'w-28', placeholder: 'Shade' },
+      { key: 'cut', header: 'Cut', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'shadeDet', header: 'Shade Det.', widthClass: 'w-32', placeholder: 'Shade' },
       { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
       { key: 'quantity', header: 'Quantity', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'qtyType',
         header: 'Qty Type',
-        widthClass: 'w-28',
+        widthClass: 'w-32',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
@@ -716,7 +730,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-[34px] w-[34px] rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -725,7 +739,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   );
 
   return (
-    <div className="h-full flex flex-col gap-2.5 min-h-0">
+    <div className="flex flex-col gap-3">
       {errorMessage && (
         <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
@@ -759,7 +773,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <FormField
               id="entry-no"
               label="Entry No."
@@ -805,7 +819,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               emptyOptionLabel="Select Party..."
               actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
-              hintTitle="Press F2 to quick-add Party"
+              hintTitle="Press F2 to open Party Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="supplier-name"
@@ -816,7 +831,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               emptyOptionLabel="Select Supplier..."
               actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
-              hintTitle="Press F2 to quick-add Supplier"
+              hintTitle="Press F2 to open Supplier Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="supp-agent"
@@ -826,7 +842,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={suppAgentSelectOptions}
               emptyOptionLabel="Select Supp Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
-              hintTitle="Press F2 to quick-add Supp Agent"
+              hintTitle="Press F2 to open Agent Master"
             />
           </div>
         </Card>
@@ -837,7 +853,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             subtitle="Transport route, broker & shade instructions"
             icon="local_shipping"
           />
-          <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <FormField
               id="transport"
               label="Transport (F2)"
@@ -846,7 +862,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={transportSelectOptions}
               emptyOptionLabel="Select Transport..."
               onKeyDown={openF2OnKey('transport')}
-              hintTitle="Press F2 to quick-add Transport"
+              hintTitle="Press F2 to open Transport Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="despatch"
@@ -856,7 +873,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               options={citySelectOptions}
               emptyOptionLabel="Select City..."
               onKeyDown={openF2OnKey('city')}
-              hintTitle="Press F2 to quick-add City"
+              hintTitle="Press F2 to open City Master"
             />
             <FormField
               id="agent"
@@ -866,7 +883,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={agentSelectOptions}
               emptyOptionLabel="Select Agent..."
               onKeyDown={openF2OnKey('agent')}
-              hintTitle="Press F2 to quick-add Agent"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="sub-agent"
@@ -876,7 +893,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={subAgentSelectOptions}
               emptyOptionLabel="Select Sub Agent..."
               onKeyDown={openF2OnKey('subAgent')}
-              hintTitle="Press F2 to quick-add Sub Agent"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="sales-man"
@@ -886,7 +903,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={salesManSelectOptions}
               emptyOptionLabel="Select Sales Man..."
               onKeyDown={openF2OnKey('salesMan')}
-              hintTitle="Press F2 to quick-add Sales Man"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="case-id"
@@ -905,13 +922,14 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
+              className="sm:col-span-2 lg:col-span-4"
             />
           </div>
         </Card>
       </div>
 
       {/* Item Entry Table */}
-      <Card className="flex-1 min-h-0 flex flex-col">
+      <Card className="min-h-[260px] flex flex-col">
         <CardHeader
           title="Offer Line Items"
           subtitle="Items and Units strictly loaded from Item Master & Unit Master"
@@ -940,15 +958,28 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           onCellChange={handleCellChange}
           onCellKeyDown={(rowId, key, e) => {
             if (e.key !== 'F2') return;
+            const cellId = `cell-${rowId}-${String(key)}`;
             if (key === 'itemName') {
               e.preventDefault();
-              setF2Target({ kind: 'item', rowId });
+              openF2Master({
+                fieldKind: 'item',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('item', rec, rowId),
+              });
             } else if (key === 'cut') {
               e.preventDefault();
-              setF2Target({ kind: 'cut', rowId });
+              openF2Master({
+                fieldKind: 'cut',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
+              });
             } else if (key === 'qtyType') {
               e.preventDefault();
-              setF2Target({ kind: 'unit', rowId });
+              openF2Master({
+                fieldKind: 'unit',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('unit', rec, rowId),
+              });
             }
           }}
           onDeleteRow={deleteRow}
@@ -999,12 +1030,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         existingCities={cities}
         onClose={() => setQuickModalKind(null)}
         onCreated={handleMasterCreated}
-      />
-
-      <F2QuickMasterModal
-        kind={f2Target?.kind ?? null}
-        onClose={() => setF2Target(null)}
-        onCreated={(res) => void handleF2Created(res)}
       />
 
       <SavedOffersModal

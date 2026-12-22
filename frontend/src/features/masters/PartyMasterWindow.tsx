@@ -3,6 +3,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
@@ -15,6 +16,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface PartyMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 const EMPTY_FORM = {
@@ -60,6 +62,7 @@ const EMPTY_FORM = {
 export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -67,6 +70,21 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const { openF2Master } = useF2Navigation();
+
+  const onF2 = (fieldKind: 'city' | 'agent' | 'transport', formKey: 'city' | 'defaultAgentId' | 'defaultTransportId') =>
+    (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+      if (e.key !== 'F2') return;
+      e.preventDefault();
+      openF2Master({
+        fieldKind,
+        returnFocusId: e.currentTarget.id || undefined,
+        onSelectCreated: (rec) => {
+          const val = fieldKind === 'city' ? String(rec.name ?? '').toUpperCase() : String(rec.id ?? '');
+          if (val) setForm((prev) => ({ ...prev, [formKey]: val }));
+        },
+      });
+    };
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -223,6 +241,7 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Party "${form.name.trim().toUpperCase()}" in database.`
@@ -253,6 +272,7 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Party.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Party "${form.name}" from database.`);
       resetForm();
     } catch (err) {
@@ -306,27 +326,54 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2">
-            <FormField id="pm-name" label="Party Name *" value={form.name} onChange={update('name')} highlight className="col-span-2" />
-            <FormField id="pm-chq" label="Chq Print Name" value={form.chqPrintName} onChange={update('chqPrintName')} className="col-span-2" />
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <FormField id="pm-name" label="Party Name *" value={form.name} onChange={update('name')} highlight className="sm:col-span-2" />
+            <FormField id="pm-chq" label="Chq Print Name" value={form.chqPrintName} onChange={update('chqPrintName')} className="sm:col-span-2" />
             <FormField id="pm-merge" label="Merge Company" value={form.mergeCompany} onChange={update('mergeCompany')} />
-            <FormField id="pm-city" label="City *" value={form.city} onChange={update('city')} optionItems={cityOptions} emptyOptionLabel="Select City..." />
+            <FormField
+              id="pm-city"
+              label="City * (F2)"
+              value={form.city}
+              onChange={update('city')}
+              optionItems={cityOptions}
+              emptyOptionLabel="Select City..."
+              onKeyDown={onF2('city', 'city')}
+              hintTitle="Press F2 to open City Master"
+            />
 
-            <FormField id="pm-addr1" label="Address" value={form.address} onChange={update('address')} className="col-span-2" />
-            <FormField id="pm-addr2" label="Address-II" value={form.address2} onChange={update('address2')} className="col-span-2" />
-            <FormField id="pm-addr3" label="Address-III" value={form.address3} onChange={update('address3')} className="col-span-2" />
+            <FormField id="pm-addr1" label="Address" value={form.address} onChange={update('address')} className="sm:col-span-2" />
+            <FormField id="pm-addr2" label="Address-II" value={form.address2} onChange={update('address2')} className="sm:col-span-2" />
+            <FormField id="pm-addr3" label="Address-III" value={form.address3} onChange={update('address3')} className="sm:col-span-2" />
 
             <FormField id="pm-phone" label="Phone No" value={form.phone} onChange={update('phone')} tabular />
             <FormField id="pm-mob1" label="Mobile No-1" value={form.mobile1} onChange={update('mobile1')} tabular />
             <FormField id="pm-mob2" label="Mobile No-2" value={form.mobile2} onChange={update('mobile2')} tabular />
-            <FormField id="pm-email" label="E-Mail ID" value={form.email} onChange={update('email')} className="col-span-2" />
+            <FormField id="pm-email" label="E-Mail ID" value={form.email} onChange={update('email')} className="sm:col-span-2" />
             <FormField id="pm-mapp" label="Mobile App" value={form.mobileApp} onChange={update('mobileApp')} options={['NO', 'YES']} />
 
-            <FormField id="pm-gst" label="GSTIN/TIN" value={form.gstin} onChange={update('gstin')} tabular className="col-span-2" />
+            <FormField id="pm-gst" label="GSTIN/TIN" value={form.gstin} onChange={update('gstin')} tabular className="sm:col-span-2" />
             <FormField id="pm-pan" label="PAN No" value={form.pan} onChange={update('pan')} tabular />
             <FormField id="pm-aadhar" label="Aadhar Card No" value={form.aadharNo} onChange={update('aadharNo')} tabular />
-            <FormField id="pm-agent" label="Agent Name *" value={form.defaultAgentId} onChange={update('defaultAgentId')} optionItems={agentOptions} emptyOptionLabel="Select Agent..." />
-            <FormField id="pm-trans" label="Transport *" value={form.defaultTransportId} onChange={update('defaultTransportId')} optionItems={transportOptions} emptyOptionLabel="Select Transport..." />
+            <FormField
+              id="pm-agent"
+              label="Agent Name * (F2)"
+              value={form.defaultAgentId}
+              onChange={update('defaultAgentId')}
+              optionItems={agentOptions}
+              emptyOptionLabel="Select Agent..."
+              onKeyDown={onF2('agent', 'defaultAgentId')}
+              hintTitle="Press F2 to open Agent Master"
+            />
+            <FormField
+              id="pm-trans"
+              label="Transport * (F2)"
+              value={form.defaultTransportId}
+              onChange={update('defaultTransportId')}
+              optionItems={transportOptions}
+              emptyOptionLabel="Select Transport..."
+              onKeyDown={onF2('transport', 'defaultTransportId')}
+              hintTitle="Press F2 to open Transport Master"
+            />
           </div>
         </Card>
 

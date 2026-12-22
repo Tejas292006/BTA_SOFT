@@ -5,6 +5,8 @@ import { Card, CardHeader } from '../../components/ui/Card';
 import { DataTable, TableColumn } from '../../components/ui/DataTable';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   applyCreatedMasterToCache,
   fetchWorkspaceContext,
@@ -12,11 +14,11 @@ import {
   getLocalTodayIso,
   PartyOption,
   PaymentModeOption,
+  subscribeWorkspaceContext,
   SupplierOption,
   updateCachedEntryNumbers,
 } from '../../lib/workspaceStore';
 import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from '../finish-offer/QuickMasterModal';
-import { F2CreatedResult, F2MasterKind, F2QuickMasterModal } from '../masters/F2QuickMasterModal';
 import {
   OrderBillDto,
   OrderPaymentSettlementCard,
@@ -147,36 +149,33 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
-  const [f2Kind, setF2Kind] = useState<F2MasterKind | null>(null);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const { openF2Master } = useF2Navigation();
 
-  const openF2OnKey = (kind: F2MasterKind) =>
+  const applyF2Selection = (kind: F2FieldKind, rec: Record<string, unknown>) => {
+    const id = String(rec.id ?? '');
+    const name = String(rec.name ?? '');
+    if (kind === 'party') {
+      handlePartyOrSupplierSelect(id, form.supplierId);
+    } else if (kind === 'supplier') {
+      handlePartyOrSupplierSelect(form.partyId, id);
+    } else if (kind === 'paymentMode') {
+      setForm((prev) => ({ ...prev, paymentMode: name }));
+    }
+    onStatusToast(`Saved ${kind} in Master and resumed Payment Advise.`);
+  };
+
+  const openF2OnKey = (kind: F2FieldKind) =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
       if (e.key === 'F2') {
         e.preventDefault();
-        setF2Kind(kind);
+        openF2Master({
+          fieldKind: kind,
+          returnFocusId: e.currentTarget.id || undefined,
+          onSelectCreated: (rec) => applyF2Selection(kind, rec),
+        });
       }
     };
-
-  const handleF2Created = async (result: F2CreatedResult) => {
-    const fresh = await fetchWorkspaceContext(true);
-    setParties(fresh.parties);
-    setSuppliers(fresh.suppliers);
-    setPaymentModesMaster(fresh.paymentModes);
-    setCities(fresh.cities);
-
-    const rec = result.item;
-    const id = String(rec.id ?? '');
-    const name = String(rec.name ?? '');
-    if (result.kind === 'party') {
-      handlePartyOrSupplierSelect(id, form.supplierId);
-    } else if (result.kind === 'supplier') {
-      handlePartyOrSupplierSelect(form.partyId, id);
-    } else if (result.kind === 'paymentMode') {
-      setForm((prev) => ({ ...prev, paymentMode: name }));
-    }
-    onStatusToast(`Added new ${result.kind} via F2 and selected it.`);
-  };
 
   const [orders, setOrders] = useState<OrderSettlementGroupDto[]>([]);
   const [unlinkedBills, setUnlinkedBills] = useState<OrderBillDto[]>([]);
@@ -263,6 +262,17 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   useEffect(() => {
     void loadWorkspace(true, !getCachedWorkspaceContext());
   }, [loadWorkspace]);
+
+  useEffect(
+    () =>
+      subscribeWorkspaceContext((data) => {
+        setParties(data.parties);
+        setSuppliers(data.suppliers);
+        setPaymentModesMaster(data.paymentModes);
+        setCities(data.cities);
+      }),
+    [],
+  );
 
   const fetchPendingOrders = useCallback(
     async (partyId: string, supplierId: string, excludePaymentId: string | null) => {
@@ -976,7 +986,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-[34px] w-[34px] rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -985,7 +995,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   );
 
   return (
-    <div className="h-full flex flex-col gap-2 min-h-0">
+    <div className="flex flex-col gap-3">
       {errorMessage && (
         <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
@@ -1000,8 +1010,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       )}
 
       {/* 3-Card Header */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
-        <Card className="xl:col-span-4">
+      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <Card>
           <CardHeader
             title="Party & Advise Info"
             icon="account_balance_wallet"
@@ -1014,7 +1024,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="pa-entry"
               label="Entry No."
@@ -1045,7 +1055,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               onChange={updateField('paymentMode')}
               optionItems={paymentModeOptions}
               onKeyDown={openF2OnKey('paymentMode')}
-              hintTitle="Press F2 to quick-add Payment Mode"
+              hintTitle="Press F2 to open Payment Mode Master"
             />
             <FormField
               id="pa-party"
@@ -1056,8 +1066,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               emptyOptionLabel="Select Party..."
               actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
-              hintTitle="Press F2 to quick-add Party"
-              className="col-span-2"
+              hintTitle="Press F2 to open Party Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-supp"
@@ -1068,15 +1078,15 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               emptyOptionLabel="Select Supplier..."
               actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
-              hintTitle="Press F2 to quick-add Supplier"
-              className="col-span-2"
+              hintTitle="Press F2 to open Supplier Master"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
 
-        <Card className="xl:col-span-4">
+        <Card>
           <CardHeader title="Instrument & Bank Details" icon="account_balance" />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="pa-net"
               label="Total Settled Amt"
@@ -1114,28 +1124,28 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               label="Bank / Branch"
               value={form.bankBranch}
               onChange={updateField('bankBranch')}
-              className="col-span-2"
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-remark"
               label="Narr / Remark"
               value={form.narrRemark}
               onChange={updateField('narrRemark')}
-              className="col-span-2"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
 
-        <Card className="xl:col-span-4">
+        <Card>
           <CardHeader title="Commission & Ledger Posting" icon="settings_suggest" />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="pa-calc-in"
               label="Calculation In"
               value={form.calcIn}
               onChange={updateField('calcIn')}
               options={['NET AMT', 'GROSS AMT']}
-              className="col-span-2"
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-comm-pct"
@@ -1158,7 +1168,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.postAccount}
               onChange={updateField('postAccount')}
               options={['SUPPLIER', 'PARTY']}
-              className="col-span-2"
             />
             <FormField
               id="pa-post-ldg"
@@ -1166,7 +1175,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.postLedger}
               onChange={updateField('postLedger')}
               options={['NO', 'YES']}
-              className="col-span-2"
             />
           </div>
         </Card>
@@ -1297,12 +1305,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           onCreated={handleQuickMasterCreated}
         />
       )}
-
-      <F2QuickMasterModal
-        kind={f2Kind}
-        onClose={() => setF2Kind(null)}
-        onCreated={(res) => void handleF2Created(res)}
-      />
 
       <SavedPaymentAdvisesModal
         isOpen={isSavedModalOpen}

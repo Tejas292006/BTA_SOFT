@@ -288,7 +288,7 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
   }
 
   inflightFetch = (async () => {
-    const res = await fetch('/api/masters/workspace-context');
+    const res = await fetch('/api/masters/workspace-context', { cache: 'no-store' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || 'Failed to load workspace masters.');

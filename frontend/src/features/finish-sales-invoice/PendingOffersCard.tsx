@@ -83,6 +83,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
 }) => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   if (!partySelected || !supplierSelected) {
     return (
@@ -106,14 +107,42 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
     }
   };
 
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const matchesSearch = (item: PendingOfferItemDto) => {
+    if (!normalizedSearch) return true;
+    return [
+      String(item.offerEntryNo),
+      item.offerNo,
+      item.suppOfferNo,
+      item.itemName,
+      item.shadeDet,
+      item.despatch,
+      item.transportName,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(normalizedSearch);
+  };
+  const visiblePending = pendingItems.filter(matchesSearch);
+  const visibleCompleted = completedItems.filter(matchesSearch);
+
   return (
-    <Card className="flex flex-col min-h-0 max-h-[42%]">
+    <Card className="flex flex-col shrink-0">
       <CardHeader
         title="Finish Offer Orders"
         subtitle="Select pending orders to bill (partial qty keeps remaining balance; Force Complete closes the order)"
         icon="local_offer"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search Offer #, Item..."
+                className="h-7 w-44 sm:w-52 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+            </div>
             <Badge tone={pendingItems.length > 0 ? 'amber' : 'emerald'}>
               {pendingItems.length} Pending
             </Badge>
@@ -142,29 +171,33 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       />
 
       {loading ? (
-        <div className="px-4 py-3 text-xs text-slate-500">Loading Finish Offer orders...</div>
-      ) : pendingItems.length === 0 && (!showCompleted || completedItems.length === 0) ? (
-        <div className="px-4 py-3 text-xs text-slate-500 flex items-center justify-between">
-          <span>No pending Finish Offer orders found for this Party and Supplier.</span>
+        <div className="px-4 py-4 text-xs text-slate-500">Loading Finish Offer orders...</div>
+      ) : visiblePending.length === 0 && (!showCompleted || visibleCompleted.length === 0) ? (
+        <div className="px-4 py-4 text-xs text-slate-500 flex items-center justify-between">
+          <span>
+            {normalizedSearch
+              ? 'No Finish Offer orders match your search.'
+              : 'No pending Finish Offer orders found for this Party and Supplier.'}
+          </span>
         </div>
       ) : (
-        <div className="overflow-auto flex-1 min-h-0">
-          <table className="w-full border-collapse text-left text-xs">
+        <div className="overflow-auto max-h-[340px]">
+          <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
             <thead className="sticky top-0 z-10 bg-slate-50">
-              <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                 <th className="w-10 px-3 py-2 text-center">Sel</th>
-                <th className="px-3 py-2">Offer #</th>
-                <th className="px-3 py-2">Item / Cut / Shade</th>
-                <th className="px-3 py-2 text-right">Ordered</th>
-                <th className="px-3 py-2 text-right">Prev. Billed</th>
-                <th className="px-3 py-2 text-right">Remaining</th>
-                <th className="px-3 py-2 text-right">Rate</th>
-                <th className="px-3 py-2">Invoice Status / Force Complete</th>
-                <th className="px-3 py-2 text-right">Action</th>
+                <th className="px-3 py-2 whitespace-nowrap">Offer # / Date</th>
+                <th className="px-3 py-2 whitespace-nowrap">Item / Cut / Shade</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Ordered</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Prev. Billed</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Remaining</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Rate</th>
+                <th className="px-3 py-2 whitespace-nowrap">Invoice Status / Force Complete</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {pendingItems.map((item) => {
+              {visiblePending.map((item) => {
                 const linkedRows = invoiceRows.filter((r) => r.offerItemId === item.offerItemId);
                 const isSelected = linkedRows.length > 0;
                 const currentBillQty = linkedRows.reduce((sum, r) => {
@@ -303,7 +336,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
               })}
 
               {showCompleted &&
-                completedItems.map((item) => (
+                visibleCompleted.map((item) => (
                   <tr key={`done-${item.offerItemId}`} className="bg-slate-50/70 text-slate-500">
                     <td className="px-3 py-2 text-center">
                       <span className="material-symbols-rounded text-[16px] text-emerald-600">

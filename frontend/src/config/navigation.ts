@@ -29,6 +29,30 @@ export type MasterTabId =
   | 'sundry'
   | 'narration';
 
+export type F2FieldKind =
+  | 'party'
+  | 'supplier'
+  | 'agent'
+  | 'suppAgent'
+  | 'subAgent'
+  | 'salesMan'
+  | 'transport'
+  | 'city'
+  | 'state'
+  | 'item'
+  | 'cut'
+  | 'unit'
+  | 'paymentMode'
+  | 'sampleType'
+  | 'sundry'
+  | 'narration';
+
+export interface F2OpenRequest {
+  fieldKind: F2FieldKind;
+  returnFocusId?: string;
+  onSelectCreated?: (item: Record<string, unknown>) => void;
+}
+
 export interface NavEntryItem {
   id: string;
   label: string;

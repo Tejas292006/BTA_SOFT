@@ -15,6 +15,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface CityMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 const EMPTY_FORM = {
@@ -28,6 +29,7 @@ const EMPTY_FORM = {
 export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated City "${form.name.trim().toUpperCase()}" in database.`
@@ -161,6 +164,7 @@ export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete City.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted City "${form.name}" from database.`);
       resetForm();
     } catch (err) {

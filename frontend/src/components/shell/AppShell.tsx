@@ -35,7 +35,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex bg-slate-50">
+    <div className="min-h-screen flex bg-slate-50">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
@@ -92,7 +92,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenPalette={onOpenPalette}
         />
 
-        <main className="flex-1 min-h-0 p-2 sm:p-3 w-full flex flex-col lg:overflow-hidden">
+        <main className="flex-1 min-h-0 p-2 sm:p-4 w-full flex flex-col overflow-y-auto">
           {children}
         </main>
       </div>

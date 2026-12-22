@@ -16,6 +16,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface ItemMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 const ITEM_GROUP_OPTIONS = [
@@ -56,6 +57,7 @@ const EMPTY_FORM = {
 export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -212,6 +214,7 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Item "${form.name.trim().toUpperCase()}" in database.`
@@ -242,6 +245,7 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Item.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Item "${form.name}" from database.`);
       resetForm();
     } catch (err) {
@@ -307,10 +311,10 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
             <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
               <FormField id="im-name" label="Item Name *" value={form.name} onChange={update('name')} highlight className="col-span-2" />
               <FormField id="im-group" label="Group Name *" value={form.groupName} onChange={update('groupName')} optionItems={groupOptions} emptyOptionLabel="Select Group..." />
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1 min-w-0">
                 {addingMill ? (
                   <>
-                    <label htmlFor="im-mill-custom" className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 leading-tight">
+                    <label htmlFor="im-mill-custom" className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 leading-tight truncate">
                       New Mill Name *
                     </label>
                     <div className="flex items-center gap-1">
@@ -320,19 +324,19 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
                         value={customMillInput}
                         onChange={(e) => setCustomMillInput(e.target.value)}
                         placeholder="Enter Mill Name"
-                        className="w-full h-7 rounded-md border border-slate-200 px-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+                        className="w-full h-[34px] rounded-md border border-slate-200 px-2.5 text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
                       />
                       <button
                         type="button"
                         onClick={applyCustomMill}
-                        className="h-7 px-2 rounded-md bg-brand-700 text-white text-[11px] font-medium shrink-0"
+                        className="h-[34px] px-2.5 rounded-md bg-brand-700 text-white text-xs font-medium shrink-0"
                       >
                         OK
                       </button>
                       <button
                         type="button"
                         onClick={() => setAddingMill(false)}
-                        className="h-7 px-1.5 rounded-md border border-slate-200 text-slate-500 text-[11px] shrink-0"
+                        className="h-[34px] px-2 rounded-md border border-slate-200 text-slate-500 text-xs shrink-0"
                       >
                         ✕
                       </button>
@@ -351,7 +355,7 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
                         type="button"
                         title="Add new Mill Name"
                         onClick={() => setAddingMill(true)}
-                        className="h-7 px-2 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 text-[11px] font-medium"
+                        className="h-[34px] px-2.5 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-medium whitespace-nowrap"
                       >
                         + Mill
                       </button>

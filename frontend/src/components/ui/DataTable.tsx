@@ -37,7 +37,7 @@ export function DataTable<T extends { id: string }>({
     <div className="overflow-auto flex-1 min-h-0">
       <table className="w-full border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-slate-50">
-          <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
             {columns.map((col) => {
               const alignClass =
                 col.align === 'right'
@@ -48,7 +48,7 @@ export function DataTable<T extends { id: string }>({
               return (
                 <th
                   key={String(col.key)}
-                  className={`${col.widthClass ?? ''} px-2 py-1.5 whitespace-nowrap ${alignClass}`}
+                  className={`${col.widthClass ?? ''} px-2.5 py-2 whitespace-nowrap ${alignClass}`}
                 >
                   {col.header}
                 </th>
@@ -57,7 +57,7 @@ export function DataTable<T extends { id: string }>({
             {onDeleteRow && <th className="w-10 px-2 py-2.5 text-center" aria-label="Row actions" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-xs">
+        <tbody className="divide-y divide-slate-100 text-[13px]">
           {rows.map((row) => {
             const isSelected = row.id === selectedRowId;
             return (
@@ -76,32 +76,41 @@ export function DataTable<T extends { id: string }>({
                       : col.align === 'center'
                       ? 'text-center'
                       : 'text-left';
+                  const selectOptions =
+                    col.optionItems ??
+                    col.options?.map((opt) => ({ value: opt, label: opt })) ??
+                    [];
+                  const selectedOptLabel =
+                    selectOptions.find((opt) => opt.value === raw)?.label ?? raw;
 
                   return (
                     <td
                       key={String(col.key)}
-                      className={`px-1 py-1 ${alignClass} ${
+                      className={`px-1.5 py-1.5 ${col.widthClass ?? ''} ${alignClass} ${
                         col.tabular ? 'font-mono tabular-nums' : 'font-sans'
                       }`}
                     >
                       {col.readOnly || !onCellChange ? (
-                        <span className="block px-1.5 py-0.5 text-slate-600 font-medium">{raw}</span>
+                        <span
+                          className="block px-2 py-1 text-slate-700 font-medium whitespace-nowrap"
+                          title={raw}
+                        >
+                          {raw}
+                        </span>
                       ) : col.optionItems || col.options ? (
                         <select
+                          id={`cell-${row.id}-${String(col.key)}`}
                           value={raw}
+                          title={selectedOptLabel || col.header}
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-8 rounded border border-slate-200/70 bg-white px-2 text-[13px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>
                           )}
-                          {(
-                            col.optionItems ??
-                            col.options?.map((opt) => ({ value: opt, label: opt })) ??
-                            []
-                          ).map((opt) => (
+                          {selectOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
                               {opt.label}
                             </option>
@@ -109,13 +118,15 @@ export function DataTable<T extends { id: string }>({
                         </select>
                       ) : (
                         <input
+                          id={`cell-${row.id}-${String(col.key)}`}
                           type="text"
                           value={raw}
+                          title={raw || col.placeholder || col.header}
                           aria-label={`${col.header} row ${row.id}`}
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full min-w-0 h-8 rounded border border-slate-200/70 bg-white px-2 text-[13px] text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />

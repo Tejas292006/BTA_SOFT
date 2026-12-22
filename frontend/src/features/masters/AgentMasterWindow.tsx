@@ -15,6 +15,8 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface AgentMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
+  defaultAgentFor?: string;
 }
 
 const DEFAULT_AGENT_FOR_OPTIONS = [
@@ -42,13 +44,24 @@ const EMPTY_FORM = {
 export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
+  defaultAgentFor,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
-  const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    ...(defaultAgentFor ? { agentFor: defaultAgentFor } : {}),
+  }));
+
+  useEffect(() => {
+    if (defaultAgentFor && !editingId) {
+      setForm((prev) => ({ ...prev, agentFor: defaultAgentFor }));
+    }
+  }, [defaultAgentFor, editingId]);
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -172,6 +185,7 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Agent "${form.name.trim().toUpperCase()}" in database.`
@@ -202,6 +216,7 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Agent.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Agent "${form.name}" from database.`);
       resetForm();
     } catch (err) {

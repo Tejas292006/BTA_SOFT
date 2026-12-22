@@ -5,6 +5,8 @@ import { Card, CardHeader } from '../../components/ui/Card';
 import { DataTable, TableColumn } from '../../components/ui/DataTable';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   applyCreatedMasterToCache,
   BrokerOption,
@@ -15,6 +17,7 @@ import {
   PartyOption,
   PaymentModeOption,
   SampleTypeOption,
+  subscribeWorkspaceContext,
   SundryMasterOption,
   SupplierOption,
   toPartyOptionFromRecord,
@@ -25,7 +28,6 @@ import {
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
 import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from '../finish-offer/QuickMasterModal';
-import { F2CreatedResult, F2MasterKind, F2QuickMasterModal } from '../masters/F2QuickMasterModal';
 import { PendingOfferItemDto, PendingOffersCard } from './PendingOffersCard';
 import { SavedInvoiceDto, SavedInvoicesModal } from './SavedInvoicesModal';
 
@@ -157,37 +159,18 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
-  const [f2Target, setF2Target] = useState<{ kind: F2MasterKind; rowId?: string } | null>(null);
   const [isSavedInvoicesOpen, setIsSavedInvoicesOpen] = useState(false);
+  const { openF2Master } = useF2Navigation();
 
-  const openF2OnKey = (kind: F2MasterKind, rowId?: string) =>
-    (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        setF2Target({ kind, rowId });
-      }
-    };
-
-  const handleF2Created = async (result: F2CreatedResult) => {
-    const fresh = await fetchWorkspaceContext(true);
-    setParties(fresh.parties);
-    setSuppliers(fresh.suppliers);
-    setTransports(fresh.transports);
-    setBrokers(fresh.brokers);
-    setItemsMaster(fresh.items);
-    setUnitsMaster(fresh.units);
-    setPaymentModesMaster(fresh.paymentModes);
-    setSampleTypesMaster(fresh.sampleTypes);
-    setSundriesMaster(fresh.sundryMasters);
-    setCities(fresh.cities);
-    setDefaults(fresh.defaults);
-
-    const rec = result.item;
+  const applyF2Selection = (
+    kind: F2FieldKind,
+    rec: Record<string, unknown>,
+    rowId?: string,
+  ) => {
     const id = String(rec.id ?? '');
     const name = String(rec.name ?? '');
-    const target = f2Target;
 
-    switch (result.kind) {
+    switch (kind) {
       case 'party':
         setForm((prev) => ({
           ...prev,
@@ -229,33 +212,45 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         setForm((prev) => ({ ...prev, sampleType: name }));
         break;
       case 'item':
-        if (target?.rowId) {
-          setItems((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, itemName: name } : r)));
+        if (rowId) {
+          setItems((prev) => prev.map((r) => (r.id === rowId ? { ...r, itemName: name } : r)));
         }
         break;
       case 'cut':
-        if (target?.rowId) {
-          setItems((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, cut: name } : r)));
+        if (rowId) {
+          setItems((prev) => prev.map((r) => (r.id === rowId ? { ...r, cut: name } : r)));
         }
         break;
       case 'unit':
-        if (target?.rowId) {
+        if (rowId) {
           const code = String(rec.code ?? name);
-          setItems((prev) => prev.map((r) => (r.id === target.rowId ? { ...r, rtOn: code } : r)));
+          setItems((prev) => prev.map((r) => (r.id === rowId ? { ...r, rtOn: code } : r)));
         }
         break;
       case 'sundry':
-        if (target?.rowId) {
+        if (rowId) {
           setSundryRows((prev) =>
-            prev.map((r) => (r.id === target.rowId ? { ...r, sundryName: name } : r)),
+            prev.map((r) => (r.id === rowId ? { ...r, sundryName: name } : r)),
           );
         }
         break;
       default:
         break;
     }
-    onStatusToast(`Added new ${result.kind} via F2 and selected it.`);
+    onStatusToast(`Saved ${kind} in Master and resumed Finish Sales Invoice.`);
   };
+
+  const openF2OnKey = (kind: F2FieldKind, rowId?: string) =>
+    (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        openF2Master({
+          fieldKind: kind,
+          returnFocusId: e.currentTarget.id || undefined,
+          onSelectCreated: (rec) => applyF2Selection(kind, rec, rowId),
+        });
+      }
+    };
 
   const [pendingOfferItems, setPendingOfferItems] = useState<PendingOfferItemDto[]>([]);
   const [completedOfferItems, setCompletedOfferItems] = useState<PendingOfferItemDto[]>([]);
@@ -380,6 +375,24 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   useEffect(() => {
     void loadInvoiceContext(true, !getCachedWorkspaceContext());
   }, [loadInvoiceContext]);
+
+  useEffect(
+    () =>
+      subscribeWorkspaceContext((data) => {
+        setParties(data.parties);
+        setSuppliers(data.suppliers);
+        setTransports(data.transports);
+        setBrokers(data.brokers);
+        setItemsMaster(data.items);
+        setUnitsMaster(data.units);
+        setPaymentModesMaster(data.paymentModes);
+        setSampleTypesMaster(data.sampleTypes);
+        setSundriesMaster(data.sundryMasters);
+        setCities(data.cities);
+        setDefaults(data.defaults);
+      }),
+    [],
+  );
 
   const fetchPendingOffersForSelection = useCallback(
     async (partyId: string, supplierId: string, excludeInvoiceId: string | null) => {
@@ -557,26 +570,26 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[165px]',
+        widthClass: 'min-w-[190px]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: 'Select Item...',
       },
-      { key: 'descr', header: 'Descr.', widthClass: 'w-24' },
-      { key: 'bales', header: 'Bales', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'descr', header: 'Descr.', widthClass: 'w-28' },
+      { key: 'bales', header: 'Bales', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
       { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'meters', header: 'Meters', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'meters', header: 'Meters', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rtOn',
         header: 'RtOn',
-        widthClass: 'w-28',
+        widthClass: 'w-32',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'cdPercent', header: 'CD%', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'cdPercent', header: 'CD%', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'amount', header: 'Amount', widthClass: 'w-28', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'forceComplete', header: 'Force Comp.', widthClass: 'w-24', options: ['NO', 'YES'] },
+      { key: 'forceComplete', header: 'Force Comp.', widthClass: 'w-28', options: ['NO', 'YES'] },
     ],
     [itemSelectOptions, unitSelectOptions],
   );
@@ -1157,7 +1170,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-[34px] w-[34px] rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -1169,7 +1182,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     parties.find((p) => p.id === form.partyId)?.name ?? 'New Invoice';
 
   return (
-    <div className="h-full flex flex-col gap-2 min-h-0">
+    <div className="flex flex-col gap-3">
       {errorMessage && (
         <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
@@ -1184,8 +1197,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       )}
 
       {/* 3-Card Header */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
-        <Card className="xl:col-span-4">
+      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <Card>
           <CardHeader
             title="Party & Supplier"
             icon="storefront"
@@ -1198,7 +1211,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             }
           />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="inv-entry"
               label="Entry No."
@@ -1222,7 +1235,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
               tabular
-              className="col-span-2"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-party"
@@ -1233,8 +1246,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Party..."
               actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
-              hintTitle="Press F2 to quick-add Party"
-              className="col-span-2"
+              hintTitle="Press F2 to open Party Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-supp"
@@ -1245,8 +1258,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Supplier..."
               actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
-              hintTitle="Press F2 to quick-add Supplier"
-              className="col-span-2"
+              hintTitle="Press F2 to open Supplier Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-agent"
@@ -1256,8 +1269,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={agentSelectOptions}
               emptyOptionLabel="Select Agent..."
               onKeyDown={openF2OnKey('agent')}
-              hintTitle="Press F2 to quick-add Agent"
-              className="col-span-2"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="inv-supp-agent"
@@ -1267,15 +1279,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={suppAgentSelectOptions}
               emptyOptionLabel="Select Supp Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
-              hintTitle="Press F2 to quick-add Supp Agent"
-              className="col-span-2"
+              hintTitle="Press F2 to open Agent Master"
             />
           </div>
         </Card>
 
-        <Card className="xl:col-span-4">
+        <Card>
           <CardHeader title="Transport & Dispatch" icon="local_shipping" />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="inv-despatch"
               label="Despatch (F2)"
@@ -1284,8 +1295,19 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               options={citySelectOptions}
               emptyOptionLabel="Select City..."
               onKeyDown={openF2OnKey('city')}
-              hintTitle="Press F2 to quick-add City"
-              className="col-span-2"
+              hintTitle="Press F2 to open City Master"
+              className="sm:col-span-2"
+            />
+            <FormField
+              id="inv-transport"
+              label="Transport (F2)"
+              value={form.transportId}
+              onChange={updateField('transportId')}
+              optionItems={transportSelectOptions}
+              emptyOptionLabel="Select Transport..."
+              onKeyDown={openF2OnKey('transport')}
+              hintTitle="Press F2 to open Transport Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-bales"
@@ -1301,38 +1323,25 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('lrNo')}
             />
             <FormField
-              id="inv-transport"
-              label="Transport (F2)"
-              value={form.transportId}
-              onChange={updateField('transportId')}
-              optionItems={transportSelectOptions}
-              emptyOptionLabel="Select Transport..."
-              onKeyDown={openF2OnKey('transport')}
-              hintTitle="Press F2 to quick-add Transport"
-              className="col-span-2"
-            />
-            <FormField
               id="inv-lr-date"
               label="L.R. Date"
               type="date"
               value={form.lrDate}
               onChange={updateField('lrDate')}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-lr-thru"
               label="L.R. Through"
               value={form.lrThrough}
               onChange={updateField('lrThrough')}
-              className="col-span-4"
             />
           </div>
         </Card>
 
-        <Card className="xl:col-span-4">
+        <Card>
           <CardHeader title="Payment & Salesman" icon="payments" />
-          <div className="p-2.5 grid grid-cols-4 gap-1.5">
+          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <FormField
               id="inv-pymt-mode"
               label="Payment Mode (F2)"
@@ -1341,8 +1350,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={paymentModeSelectOptions}
               emptyOptionLabel="Select Mode..."
               onKeyDown={openF2OnKey('paymentMode')}
-              hintTitle="Press F2 to quick-add Payment Mode"
-              className="col-span-2"
+              hintTitle="Press F2 to open Payment Mode Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-side-days"
@@ -1367,8 +1376,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={sampleTypeSelectOptions}
               emptyOptionLabel="Select Sample..."
               onKeyDown={openF2OnKey('sampleType')}
-              hintTitle="Press F2 to quick-add Sample Type"
-              className="col-span-2"
+              hintTitle="Press F2 to open Sample Type Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-sub-agent"
@@ -1378,7 +1387,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={subAgentSelectOptions}
               emptyOptionLabel="Select Sub Agent..."
               onKeyDown={openF2OnKey('subAgent')}
-              hintTitle="Press F2 to quick-add Sub Agent"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="inv-salesman"
@@ -1388,39 +1397,39 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               optionItems={salesManSelectOptions}
               emptyOptionLabel="Select Sales Man..."
               onKeyDown={openF2OnKey('salesMan')}
-              hintTitle="Press F2 to quick-add Sales Man"
+              hintTitle="Press F2 to open Agent Master"
             />
             <FormField
               id="inv-remarks"
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="col-span-4"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
       </div>
 
-      {/* Main Split: Left (Pending Offers + Invoice Items), Right (Sundries + Bill Summary) */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
-        <div className="xl:col-span-8 flex flex-col gap-2 min-h-0">
-          {/* Pending Finish Offer Orders for Selected Party + Supplier */}
-          <PendingOffersCard
-            partySelected={Boolean(form.partyId)}
-            supplierSelected={Boolean(form.supplierId)}
-            loading={isLoadingPendingOffers}
-            pendingItems={pendingOfferItems}
-            completedItems={completedOfferItems}
-            invoiceRows={items}
-            onAddOfferItem={handleAddOfferItem}
-            onRemoveOfferItem={handleRemoveOfferItem}
-            onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
-            onForceCompleteDirectly={handleForceCompleteDirectly}
-            onAddAllPending={handleAddAllPendingOffers}
-          />
+      {/* Full-Width Finish Offer Orders Panel */}
+      <PendingOffersCard
+        partySelected={Boolean(form.partyId)}
+        supplierSelected={Boolean(form.supplierId)}
+        loading={isLoadingPendingOffers}
+        pendingItems={pendingOfferItems}
+        completedItems={completedOfferItems}
+        invoiceRows={items}
+        onAddOfferItem={handleAddOfferItem}
+        onRemoveOfferItem={handleRemoveOfferItem}
+        onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
+        onForceCompleteDirectly={handleForceCompleteDirectly}
+        onAddAllPending={handleAddAllPendingOffers}
+      />
 
+      {/* Main Split: Left (Invoice Items), Right (Sundries + Bill Summary) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+        <div className="xl:col-span-8 flex flex-col gap-2 min-h-0">
           {/* Main Invoice Items Table */}
-          <Card className="flex-1 min-h-0 flex flex-col">
+          <Card className="min-h-[280px] flex flex-col">
             <CardHeader
               title="Invoice Line Items"
               subtitle="Items & Units loaded from database masters; amounts auto-calculate"
@@ -1452,15 +1461,28 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onCellChange={handleItemChange}
               onCellKeyDown={(rowId, key, e) => {
                 if (e.key !== 'F2') return;
+                const cellId = `cell-${rowId}-${String(key)}`;
                 if (key === 'itemName') {
                   e.preventDefault();
-                  setF2Target({ kind: 'item', rowId });
+                  openF2Master({
+                    fieldKind: 'item',
+                    returnFocusId: cellId,
+                    onSelectCreated: (rec) => applyF2Selection('item', rec, rowId),
+                  });
                 } else if (key === 'cut') {
                   e.preventDefault();
-                  setF2Target({ kind: 'cut', rowId });
+                  openF2Master({
+                    fieldKind: 'cut',
+                    returnFocusId: cellId,
+                    onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
+                  });
                 } else if (key === 'rtOn') {
                   e.preventDefault();
-                  setF2Target({ kind: 'unit', rowId });
+                  openF2Master({
+                    fieldKind: 'unit',
+                    returnFocusId: cellId,
+                    onSelectCreated: (rec) => applyF2Selection('unit', rec, rowId),
+                  });
                 }
               }}
               onDeleteRow={deleteItemRow}
@@ -1511,7 +1533,11 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onCellKeyDown={(rowId, key, e) => {
                 if (e.key === 'F2' && key === 'sundryName') {
                   e.preventDefault();
-                  setF2Target({ kind: 'sundry', rowId });
+                  openF2Master({
+                    fieldKind: 'sundry',
+                    returnFocusId: `cell-${rowId}-${String(key)}`,
+                    onSelectCreated: (rec) => applyF2Selection('sundry', rec, rowId),
+                  });
                 }
               }}
               onDeleteRow={(rowId) => {
@@ -1569,12 +1595,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         existingCities={cities}
         onClose={() => setQuickModalKind(null)}
         onCreated={handleMasterCreated}
-      />
-
-      <F2QuickMasterModal
-        kind={f2Target?.kind ?? null}
-        onClose={() => setF2Target(null)}
-        onCreated={(res) => void handleF2Created(res)}
       />
 
       <SavedInvoicesModal

@@ -15,6 +15,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface CutMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 export const CUT_UNIT_OPTIONS = ['Mtr', 'Pcs', 'Kgs'];
@@ -35,6 +36,7 @@ function normalizeOptionMatch(value: string, options: string[], fallback: string
 export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Cut "${form.name.trim().toUpperCase()}" in database.`
@@ -154,6 +157,7 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Cut.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Cut "${form.name}" from database.`);
       resetForm();
     } catch (err) {

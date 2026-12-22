@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
-import { getCachedWorkspaceContext } from '../../lib/workspaceStore';
+import { fetchWorkspaceContext, getCachedWorkspaceContext, WorkspaceContextData } from '../../lib/workspaceStore';
 
 export type MasterEntityKind = 'party' | 'supplier';
 
@@ -47,22 +47,36 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
 
   useEffect(() => {
     if (kind) {
-      const ctx = getCachedWorkspaceContext();
-      setName('');
-      setCity(ctx?.defaults.despatch || ctx?.cities[0] || '');
-      setTransportId(ctx?.defaults.transportId || ctx?.transports[0]?.id || '');
-      if (kind === 'party') {
-        const defaultAg = ctx?.defaults.agentId || ctx?.brokers.find((b) => b.role === 'AGENT')?.id || ctx?.brokers[0]?.id || '';
-        setAgentId(defaultAg);
-      } else {
-        const defaultSa = ctx?.brokers.find((b) => b.role === 'SUPP_AGENT')?.id || ctx?.brokers[0]?.id || '';
-        setAgentId(defaultSa);
+      const init = (ctx: WorkspaceContextData | null) => {
+        setName('');
+        setCity(ctx?.defaults.despatch || ctx?.cities[0] || '');
+        setTransportId(ctx?.defaults.transportId || ctx?.transports[0]?.id || '');
+        if (kind === 'party') {
+          const defaultAg =
+            ctx?.defaults.agentId ||
+            ctx?.brokers.find((b) => b.role === 'AGENT')?.id ||
+            ctx?.brokers[0]?.id ||
+            '';
+          setAgentId(defaultAg);
+        } else {
+          const defaultSa =
+            ctx?.brokers.find((b) => b.role === 'SUPP_AGENT')?.id ||
+            ctx?.brokers[0]?.id ||
+            '';
+          setAgentId(defaultSa);
+        }
+        setPhone('');
+        setGstin('');
+        setAddress('');
+        setError(null);
+        setSubmitting(false);
+      };
+
+      const existing = getCachedWorkspaceContext();
+      init(existing);
+      if (!existing) {
+        void fetchWorkspaceContext(true).then(init).catch(() => {});
       }
-      setPhone('');
-      setGstin('');
-      setAddress('');
-      setError(null);
-      setSubmitting(false);
     }
   }, [kind]);
 
@@ -115,6 +129,7 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
         return;
       }
 
+      await fetchWorkspaceContext(true);
       onCreated(kind, payload.item);
       onClose();
     } catch (err) {

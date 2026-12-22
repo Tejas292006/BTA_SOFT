@@ -26,6 +26,7 @@ interface MastersWorkspaceProps {
   onSelectTab: (tab: MasterTabId) => void;
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 interface TabMeta {
@@ -57,6 +58,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
   onSelectTab,
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -168,6 +170,9 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      if (data.item && onRecordSaved) {
+        onRecordSaved(data.item as Record<string, unknown>);
+      }
       onStatusToast(
         editingId
           ? `Updated ${tabMeta.label} record in database.`
@@ -198,6 +203,9 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
         throw new Error(data.error || `Cannot delete ${tabMeta.label}.`);
       }
       await fetchWorkspaceContext(true);
+      if (data.item && onRecordSaved) {
+        onRecordSaved(data.item as Record<string, unknown>);
+      }
       onStatusToast(`Deleted "${name}" from ${tabMeta.label}.`);
       resetForm();
     } catch (err) {
@@ -374,7 +382,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <PartyMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <PartyMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -384,7 +392,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <SupplierMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <SupplierMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -394,7 +402,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <AgentMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <AgentMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -404,7 +412,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <ItemMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <ItemMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -414,7 +422,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <CutMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <CutMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -424,7 +432,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <TransportMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <TransportMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -434,7 +442,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <CityMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <CityMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
@@ -444,7 +452,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       <div className="h-full flex flex-col gap-2 min-h-0">
         {renderTabBar()}
         <div className="flex-1 min-h-0">
-          <StateMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+          <StateMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );
