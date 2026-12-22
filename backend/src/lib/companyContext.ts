@@ -8,11 +8,28 @@ export interface ActiveCompanyContext {
   financialYearLabel: string;
 }
 
+export interface MasterStateDto {
+  id: string;
+  name: string;
+  country: string;
+  gstStateCode: string | null;
+}
+
 export interface MasterCityDto {
   id: string;
   name: string;
   state: string | null;
+  stateId: string | null;
+  stdCode: string | null;
   pincode: string | null;
+}
+
+export interface MasterCutDto {
+  id: string;
+  name: string;
+  unit: string;
+  cutType: string;
+  orderNo: number;
 }
 
 export interface MasterUnitDto {
@@ -166,8 +183,14 @@ export interface MasterSupplierDto {
 export interface MasterTransportDto {
   id: string;
   name: string;
+  address: string | null;
   city: string | null;
+  state: string | null;
+  stateId: string | null;
+  gstin: string | null;
   phone: string | null;
+  mobileNo: string | null;
+  email: string | null;
   lrPrefix: string | null;
 }
 
@@ -207,6 +230,8 @@ export interface WorkspaceSnapshot {
   sampleTypes: MasterSampleTypeDto[];
   sundryMasters: MasterSundryDto[];
   narrations: MasterNarrationDto[];
+  states: MasterStateDto[];
+  cuts: MasterCutDto[];
   citiesList: MasterCityDto[];
   cities: string[];
   defaults: {
@@ -424,8 +449,14 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
         select: {
           id: true,
           name: true,
+          address: true,
           city: true,
+          state: true,
+          stateId: true,
+          gstin: true,
           phone: true,
+          mobileNo: true,
+          email: true,
           lrPrefix: true,
         },
       }),
@@ -544,7 +575,33 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           name: true,
           state: true,
+          stateId: true,
+          stdCode: true,
           pincode: true,
+        },
+      }),
+    ]);
+
+    const [states, cuts] = await Promise.all([
+      prisma.stateMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          country: true,
+          gstStateCode: true,
+        },
+      }),
+      prisma.cutMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: [{ orderNo: 'asc' }, { name: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          unit: true,
+          cutType: true,
+          orderNo: true,
         },
       }),
     ]);
@@ -627,6 +684,8 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       sampleTypes,
       sundryMasters,
       narrations,
+      states,
+      cuts,
       citiesList,
       cities,
       defaults: {

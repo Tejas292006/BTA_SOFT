@@ -122,7 +122,9 @@ model Company {
 
   financialYears      FinancialYear[]
   users               User[]
+  states              StateMaster[]
   cities              City[]
+  cuts                CutMaster[]
   units               UnitMaster[]
   paymentModes        PaymentModeMaster[]
   sampleTypes         SampleTypeMaster[]
@@ -348,14 +350,21 @@ model Transport {
   id        String   @id @default(cuid())
   companyId String
   name      String
+  address   String?
   city      String?
+  state     String?
+  stateId   String?
+  gstin     String?
   phone     String?
+  mobileNo  String?
+  email     String?
   lrPrefix  String?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company  Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  stateRef StateMaster? @relation(fields: [stateId], references: [id], onDelete: SetNull)
 
   defaultParties      Party[]              @relation("PartyDefaultTransport")
   defaultSuppliers    Supplier[]           @relation("SupplierDefaultTransport")
@@ -437,12 +446,48 @@ model LedgerAccount {
   @@unique([companyId, name])
 }
 
+model StateMaster {
+  id           String   @id @default(cuid())
+  companyId    String
+  name         String
+  country      String   @default("INDIA")
+  gstStateCode String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cities     City[]
+  transports Transport[]
+
+  @@unique([companyId, name])
+}
+
 model City {
   id        String   @id @default(cuid())
   companyId String
   name      String
   state     String?
+  stateId   String?
+  stdCode   String?
   pincode   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company  Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  stateRef StateMaster? @relation(fields: [stateId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, name])
+}
+
+model CutMaster {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  unit      String
+  cutType   String
+  orderNo   Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

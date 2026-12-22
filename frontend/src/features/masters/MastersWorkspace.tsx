@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
-import { FormField, SelectOptionItem } from '../../components/ui/FormField';
+import { FormField } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
 import { MasterTabId } from '../../config/navigation';
 import {
@@ -12,10 +12,14 @@ import {
   WorkspaceContextData,
 } from '../../lib/workspaceStore';
 import { AgentMasterWindow } from './AgentMasterWindow';
+import { CityMasterWindow } from './CityMasterWindow';
+import { CutMasterWindow } from './CutMasterWindow';
 import { ItemMasterWindow } from './ItemMasterWindow';
 import { PartyMasterWindow } from './PartyMasterWindow';
 import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsModal';
+import { StateMasterWindow } from './StateMasterWindow';
 import { SupplierMasterWindow } from './SupplierMasterWindow';
+import { TransportMasterWindow } from './TransportMasterWindow';
 
 interface MastersWorkspaceProps {
   activeTab: MasterTabId;
@@ -37,9 +41,11 @@ const MASTER_TABS: TabMeta[] = [
   { id: 'supplier', label: 'Supplier', icon: 'badge', endpoint: '/api/masters/suppliers', description: 'Mills/Suppliers linked to City, Agent & Transport' },
   { id: 'broker', label: 'Agent', icon: 'handshake', endpoint: '/api/masters/brokers', description: 'Agents, Sub Agents, Mill Agents & Salesmen' },
   { id: 'item', label: 'Item / Quality', icon: 'inventory_2', endpoint: '/api/masters/items', description: 'Fabrics, rate slabs, specs & images' },
-  { id: 'city', label: 'City / Despatch', icon: 'location_city', endpoint: '/api/masters/cities', description: 'Cities used in Parties, Suppliers, Transports & Despatch' },
+  { id: 'cut', label: 'Cut', icon: 'content_cut', endpoint: '/api/masters/cuts', description: 'Cut names, units, cut types & display order' },
+  { id: 'transport', label: 'Transport', icon: 'local_shipping', endpoint: '/api/masters/transports', description: 'Transporters linked to City & State Master' },
+  { id: 'city', label: 'City', icon: 'location_city', endpoint: '/api/masters/cities', description: 'Cities linked to State Master with STD & PIN' },
+  { id: 'state', label: 'State', icon: 'map', endpoint: '/api/masters/states', description: 'States, countries & GST state codes' },
   { id: 'unit', label: 'Units', icon: 'straighten', endpoint: '/api/masters/units', description: 'Units like CM, M, MTR, PCS, KGS for Items, Offers & Invoices' },
-  { id: 'transport', label: 'Transport', icon: 'local_shipping', endpoint: '/api/masters/transports', description: 'Transporters linked to City Master' },
   { id: 'payment-mode', label: 'Payment Mode', icon: 'credit_card', endpoint: '/api/masters/payment-modes', description: 'Modes like CREDIT, CASH, NEFT/RTGS, UPI for Invoices' },
   { id: 'sample-type', label: 'Sample Type', icon: 'style', endpoint: '/api/masters/sample-types', description: 'Sample types used in Finish Sales Invoice' },
   { id: 'sundry', label: 'Sundry', icon: 'tune', endpoint: '/api/masters/sundries', description: 'Sundry charges & discounts for Finish Sales Invoice' },
@@ -106,17 +112,14 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
 
   const tabMeta = MASTER_TABS.find((t) => t.id === activeTab) ?? MASTER_TABS[0];
 
-  const cityOptions = useMemo<SelectOptionItem[]>(
-    () => (ctx?.citiesList ?? []).map((c) => ({ value: c.name, label: c.state ? `${c.name} (${c.state})` : c.name })),
-    [ctx],
-  );
-
   const countForTab = (tab: MasterTabId): number => {
     if (!ctx) return 0;
     switch (tab) {
       case 'party': return ctx.parties.length;
       case 'supplier': return ctx.suppliers.length;
       case 'item': return ctx.items.length;
+      case 'cut': return ctx.cuts.length;
+      case 'state': return ctx.states.length;
       case 'city': return ctx.citiesList.length;
       case 'unit': return ctx.units.length;
       case 'transport': return ctx.transports.length;
@@ -406,6 +409,46 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       </div>
     );
   }
+  if (activeTab === 'cut') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <CutMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+        </div>
+      </div>
+    );
+  }
+  if (activeTab === 'transport') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <TransportMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+        </div>
+      </div>
+    );
+  }
+  if (activeTab === 'city') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <CityMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+        </div>
+      </div>
+    );
+  }
+  if (activeTab === 'state') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <StateMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col gap-2 min-h-0">
@@ -436,28 +479,11 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
           }
         />
         <div className="p-3 sm:p-4 flex-1 min-h-0 overflow-y-auto">
-          {activeTab === 'city' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl">
-              <FormField id="m-city-name" label="City Name *" value={name} onChange={setName} placeholder="e.g. SURAT" highlight />
-              <FormField id="m-city-state" label="State" value={stateVal} onChange={setStateVal} placeholder="e.g. GUJARAT" />
-              <FormField id="m-city-pin" label="Pincode" value={pincode} onChange={setPincode} tabular />
-            </div>
-          )}
-
           {activeTab === 'unit' && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl">
               <FormField id="m-unit-code" label="Unit Code *" value={code} onChange={setCode} placeholder="e.g. CM, M, MTR, PCS" highlight tabular />
               <FormField id="m-unit-name" label="Unit Label *" value={name} onChange={setName} placeholder="e.g. Centimeters" />
               <FormField id="m-unit-desc" label="Description" value={description} onChange={setDescription} />
-            </div>
-          )}
-
-          {activeTab === 'transport' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 max-w-5xl">
-              <FormField id="m-tr-name" label="Transport Name *" value={name} onChange={setName} placeholder="e.g. VRL LOGISTICS" highlight className="sm:col-span-2" />
-              <FormField id="m-tr-city" label="City (from City Master)" value={city} onChange={setCity} optionItems={cityOptions} emptyOptionLabel="Select City..." />
-              <FormField id="m-tr-lr" label="L.R. Prefix" value={lrPrefix} onChange={setLrPrefix} tabular />
-              <FormField id="m-tr-phone" label="Phone" value={phone} onChange={setPhone} className="sm:col-span-2" />
             </div>
           )}
 

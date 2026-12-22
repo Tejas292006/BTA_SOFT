@@ -147,6 +147,207 @@ mastersRouter.get('/finish-sales-invoice-context', async (_req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// STATES
+// ---------------------------------------------------------------------------
+
+mastersRouter.get('/states', async (_req, res, next) => {
+  try {
+    const snapshot = await getWorkspaceSnapshot();
+    res.json({ items: snapshot.states });
+  } catch (err) {
+    next(err);
+  }
+});
+
+mastersRouter.post('/states', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'State Name is required.' });
+      return;
+    }
+
+    const created = await prisma.stateMaster.create({
+      data: {
+        companyId: ctx.companyId,
+        name,
+        country: cleanOptionalString(body.country)?.toUpperCase() ?? 'INDIA',
+        gstStateCode: cleanOptionalString(body.gstStateCode)?.toUpperCase() ?? null,
+      },
+    });
+    invalidateWorkspaceCache();
+    res.status(201).json({ item: created });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'State');
+  }
+});
+
+mastersRouter.put('/states/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'State Name is required.' });
+      return;
+    }
+
+    const existing = await prisma.stateMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'State not found.' });
+      return;
+    }
+
+    const updated = await prisma.stateMaster.update({
+      where: { id },
+      data: {
+        name,
+        country: cleanOptionalString(body.country)?.toUpperCase() ?? 'INDIA',
+        gstStateCode: cleanOptionalString(body.gstStateCode)?.toUpperCase() ?? null,
+      },
+    });
+    invalidateWorkspaceCache();
+    res.json({ item: updated });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'State');
+  }
+});
+
+mastersRouter.delete('/states/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const existing = await prisma.stateMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'State not found.' });
+      return;
+    }
+    await prisma.stateMaster.delete({ where: { id } });
+    invalidateWorkspaceCache();
+    res.json({ deleted: true });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'State');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// CUTS
+// ---------------------------------------------------------------------------
+
+const ALLOWED_CUT_UNITS = new Set(['MTR', 'PCS', 'KGS']);
+const ALLOWED_CUT_TYPES = new Set(['LUMP', 'THAN', 'T/L', 'FENT', 'PCS', 'SAMPLE']);
+
+mastersRouter.get('/cuts', async (_req, res, next) => {
+  try {
+    const snapshot = await getWorkspaceSnapshot();
+    res.json({ items: snapshot.cuts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+mastersRouter.post('/cuts', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const unit = typeof body.unit === 'string' ? body.unit.trim().toUpperCase() : '';
+    const cutType = typeof body.cutType === 'string' ? body.cutType.trim().toUpperCase() : '';
+
+    if (!name) {
+      res.status(400).json({ error: 'Cut Name is compulsory.' });
+      return;
+    }
+    if (!unit || !ALLOWED_CUT_UNITS.has(unit)) {
+      res.status(400).json({ error: 'Unit is compulsory (Mtr, Pcs, or Kgs).' });
+      return;
+    }
+    if (!cutType || !ALLOWED_CUT_TYPES.has(cutType)) {
+      res.status(400).json({ error: 'Cut Type is compulsory (Lump, Than, T/L, Fent, Pcs, or Sample).' });
+      return;
+    }
+
+    const created = await prisma.cutMaster.create({
+      data: {
+        companyId: ctx.companyId,
+        name,
+        unit,
+        cutType,
+        orderNo: parseIntSafe(body.orderNo, 0),
+      },
+    });
+    invalidateWorkspaceCache();
+    res.status(201).json({ item: created });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Cut');
+  }
+});
+
+mastersRouter.put('/cuts/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const unit = typeof body.unit === 'string' ? body.unit.trim().toUpperCase() : '';
+    const cutType = typeof body.cutType === 'string' ? body.cutType.trim().toUpperCase() : '';
+
+    if (!name) {
+      res.status(400).json({ error: 'Cut Name is compulsory.' });
+      return;
+    }
+    if (!unit || !ALLOWED_CUT_UNITS.has(unit)) {
+      res.status(400).json({ error: 'Unit is compulsory (Mtr, Pcs, or Kgs).' });
+      return;
+    }
+    if (!cutType || !ALLOWED_CUT_TYPES.has(cutType)) {
+      res.status(400).json({ error: 'Cut Type is compulsory (Lump, Than, T/L, Fent, Pcs, or Sample).' });
+      return;
+    }
+
+    const existing = await prisma.cutMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Cut not found.' });
+      return;
+    }
+
+    const updated = await prisma.cutMaster.update({
+      where: { id },
+      data: {
+        name,
+        unit,
+        cutType,
+        orderNo: parseIntSafe(body.orderNo, 0),
+      },
+    });
+    invalidateWorkspaceCache();
+    res.json({ item: updated });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Cut');
+  }
+});
+
+mastersRouter.delete('/cuts/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const existing = await prisma.cutMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Cut not found.' });
+      return;
+    }
+    await prisma.cutMaster.delete({ where: { id } });
+    invalidateWorkspaceCache();
+    res.json({ deleted: true });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Cut');
+  }
+});
+
+// ---------------------------------------------------------------------------
 // CITIES
 // ---------------------------------------------------------------------------
 
@@ -162,10 +363,36 @@ mastersRouter.get('/cities', async (_req, res, next) => {
 mastersRouter.post('/cities', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const stateIdInput = cleanOptionalString(body.stateId);
+    const stateNameInput = cleanOptionalString(body.state)?.toUpperCase() ?? '';
+
     if (!name) {
-      res.status(400).json({ error: 'City name is required.' });
+      res.status(400).json({ error: 'City Name is compulsory.' });
+      return;
+    }
+
+    let resolvedStateId = stateIdInput;
+    let resolvedStateName = stateNameInput;
+    if (resolvedStateId) {
+      const st = await prisma.stateMaster.findFirst({ where: { id: resolvedStateId, companyId: ctx.companyId } });
+      if (st) {
+        resolvedStateName = st.name;
+      } else {
+        resolvedStateId = null;
+      }
+    } else if (resolvedStateName) {
+      const st = await prisma.stateMaster.upsert({
+        where: { companyId_name: { companyId: ctx.companyId, name: resolvedStateName } },
+        update: {},
+        create: { companyId: ctx.companyId, name: resolvedStateName, country: 'INDIA' },
+      });
+      resolvedStateId = st.id;
+    }
+
+    if (!resolvedStateName) {
+      res.status(400).json({ error: 'State Name is compulsory in City Master.' });
       return;
     }
 
@@ -173,7 +400,9 @@ mastersRouter.post('/cities', async (req: Request, res: Response, next: NextFunc
       data: {
         companyId: ctx.companyId,
         name,
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
+        state: resolvedStateName,
+        stateId: resolvedStateId,
+        stdCode: cleanOptionalString(body.stdCode),
         pincode: cleanOptionalString(body.pincode),
       },
     });
@@ -188,10 +417,13 @@ mastersRouter.put('/cities/:id', async (req: Request, res: Response, next: NextF
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const stateIdInput = cleanOptionalString(body.stateId);
+    const stateNameInput = cleanOptionalString(body.state)?.toUpperCase() ?? '';
+
     if (!name) {
-      res.status(400).json({ error: 'City name is required.' });
+      res.status(400).json({ error: 'City Name is compulsory.' });
       return;
     }
 
@@ -201,11 +433,36 @@ mastersRouter.put('/cities/:id', async (req: Request, res: Response, next: NextF
       return;
     }
 
+    let resolvedStateId = stateIdInput;
+    let resolvedStateName = stateNameInput;
+    if (resolvedStateId) {
+      const st = await prisma.stateMaster.findFirst({ where: { id: resolvedStateId, companyId: ctx.companyId } });
+      if (st) {
+        resolvedStateName = st.name;
+      } else {
+        resolvedStateId = null;
+      }
+    } else if (resolvedStateName) {
+      const st = await prisma.stateMaster.upsert({
+        where: { companyId_name: { companyId: ctx.companyId, name: resolvedStateName } },
+        update: {},
+        create: { companyId: ctx.companyId, name: resolvedStateName, country: 'INDIA' },
+      });
+      resolvedStateId = st.id;
+    }
+
+    if (!resolvedStateName) {
+      res.status(400).json({ error: 'State Name is compulsory in City Master.' });
+      return;
+    }
+
     const updated = await prisma.city.update({
       where: { id },
       data: {
         name,
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
+        state: resolvedStateName,
+        stateId: resolvedStateId,
+        stdCode: cleanOptionalString(body.stdCode),
         pincode: cleanOptionalString(body.pincode),
       },
     });
@@ -808,23 +1065,44 @@ mastersRouter.get('/transports', async (_req, res, next) => {
 mastersRouter.post('/transports', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
 
     if (!name) {
-      res.status(400).json({ error: 'Transport name is required.' });
+      res.status(400).json({ error: 'Transport Name is required.' });
       return;
     }
 
     const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
+    let stateId = cleanOptionalString(body.stateId);
+    let state = cleanOptionalString(body.state)?.toUpperCase() ?? null;
+    if (stateId) {
+      const st = await prisma.stateMaster.findFirst({ where: { id: stateId, companyId: ctx.companyId } });
+      if (st) state = st.name;
+      else stateId = null;
+    } else if (state) {
+      const st = await prisma.stateMaster.upsert({
+        where: { companyId_name: { companyId: ctx.companyId, name: state } },
+        update: {},
+        create: { companyId: ctx.companyId, name: state, country: 'INDIA' },
+      });
+      stateId = st.id;
+    }
+
     const created = await prisma.transport.create({
       data: {
         companyId: ctx.companyId,
         name,
+        address: cleanOptionalString(body.address),
         city,
+        state,
+        stateId,
+        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
         phone: cleanOptionalString(body.phone),
+        mobileNo: cleanOptionalString(body.mobileNo),
+        email: cleanOptionalString(body.email),
         lrPrefix: cleanOptionalString(body.lrPrefix)?.toUpperCase() ?? null,
       },
     });
@@ -840,10 +1118,10 @@ mastersRouter.put('/transports/:id', async (req: Request, res: Response, next: N
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
     if (!name) {
-      res.status(400).json({ error: 'Transport name is required.' });
+      res.status(400).json({ error: 'Transport Name is required.' });
       return;
     }
 
@@ -856,12 +1134,33 @@ mastersRouter.put('/transports/:id', async (req: Request, res: Response, next: N
     const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
+    let stateId = cleanOptionalString(body.stateId);
+    let state = cleanOptionalString(body.state)?.toUpperCase() ?? null;
+    if (stateId) {
+      const st = await prisma.stateMaster.findFirst({ where: { id: stateId, companyId: ctx.companyId } });
+      if (st) state = st.name;
+      else stateId = null;
+    } else if (state) {
+      const st = await prisma.stateMaster.upsert({
+        where: { companyId_name: { companyId: ctx.companyId, name: state } },
+        update: {},
+        create: { companyId: ctx.companyId, name: state, country: 'INDIA' },
+      });
+      stateId = st.id;
+    }
+
     const updated = await prisma.transport.update({
       where: { id },
       data: {
         name,
+        address: cleanOptionalString(body.address),
         city,
+        state,
+        stateId,
+        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
         phone: cleanOptionalString(body.phone),
+        mobileNo: cleanOptionalString(body.mobileNo),
+        email: cleanOptionalString(body.email),
         lrPrefix: cleanOptionalString(body.lrPrefix)?.toUpperCase() ?? null,
       },
     });

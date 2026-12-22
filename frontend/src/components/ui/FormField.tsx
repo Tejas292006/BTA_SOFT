@@ -20,6 +20,8 @@ interface FormFieldProps {
   emptyOptionLabel?: string;
   actionSlot?: React.ReactNode;
   className?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement | HTMLSelectElement>;
+  hintTitle?: string;
 }
 
 /**
@@ -40,6 +42,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   emptyOptionLabel,
   actionSlot,
   className = '',
+  onKeyDown,
+  hintTitle,
 }) => {
   const baseInput = `w-full h-7 rounded-md border text-xs px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
@@ -68,7 +72,9 @@ export const FormField: React.FC<FormFieldProps> = ({
             id={id}
             value={value}
             disabled={readOnly}
+            title={hintTitle}
             onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
             className={`${baseInput} flex-1 min-w-0`}
           >
             {emptyOptionLabel !== undefined && (
@@ -86,8 +92,10 @@ export const FormField: React.FC<FormFieldProps> = ({
             type={type}
             value={value}
             readOnly={readOnly}
+            title={hintTitle}
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
             className={`${baseInput} flex-1 min-w-0`}
           />
         )}

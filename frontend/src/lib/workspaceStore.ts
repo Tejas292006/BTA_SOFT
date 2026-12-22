@@ -1,10 +1,27 @@
 import { CreatedMasterRecord, MasterEntityKind } from '../features/finish-offer/QuickMasterModal';
 
+export interface StateOption {
+  id: string;
+  name: string;
+  country: string;
+  gstStateCode: string | null;
+}
+
 export interface CityOption {
   id: string;
   name: string;
   state: string | null;
+  stateId: string | null;
+  stdCode: string | null;
   pincode: string | null;
+}
+
+export interface CutOption {
+  id: string;
+  name: string;
+  unit: string;
+  cutType: string;
+  orderNo: number;
 }
 
 export interface UnitOption {
@@ -158,8 +175,14 @@ export interface SupplierOption {
 export interface TransportOption {
   id: string;
   name: string;
+  address: string | null;
   city: string | null;
+  state: string | null;
+  stateId: string | null;
+  gstin: string | null;
   phone: string | null;
+  mobileNo: string | null;
+  email: string | null;
   lrPrefix: string | null;
 }
 
@@ -208,6 +231,8 @@ export interface WorkspaceContextData {
   sampleTypes: SampleTypeOption[];
   sundryMasters: SundryMasterOption[];
   narrations: NarrationOption[];
+  states: StateOption[];
+  cuts: CutOption[];
   citiesList: CityOption[];
   cities: string[];
   defaults: WorkspaceDefaults;
@@ -297,6 +322,8 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       sampleTypes: data.sampleTypes ?? [],
       sundryMasters: data.sundryMasters ?? [],
       narrations: data.narrations ?? [],
+      states: data.states ?? [],
+      cuts: data.cuts ?? [],
       citiesList: data.citiesList ?? [],
       cities: Array.isArray(data.cities) ? data.cities : [],
       defaults,
@@ -412,7 +439,7 @@ export function applyCreatedMasterToCache(
     cityUpper && !cachedWorkspace.citiesList.some((c) => c.name === cityUpper)
       ? [
           ...cachedWorkspace.citiesList,
-          { id: `temp-${cityUpper}`, name: cityUpper, state: null, pincode: null },
+          { id: `temp-${cityUpper}`, name: cityUpper, state: null, stateId: null, stdCode: null, pincode: null },
         ].sort((a, b) => a.name.localeCompare(b.name))
       : cachedWorkspace.citiesList;
 

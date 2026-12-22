@@ -17,6 +17,7 @@ interface DataTableProps<T extends { id: string }> {
   selectedRowId?: string;
   onSelectRow?: (id: string) => void;
   onCellChange?: (rowId: string, key: keyof T, value: string) => void;
+  onCellKeyDown?: (rowId: string, key: keyof T, e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onDeleteRow?: (rowId: string) => void;
 }
 
@@ -29,6 +30,7 @@ export function DataTable<T extends { id: string }>({
   selectedRowId,
   onSelectRow,
   onCellChange,
+  onCellKeyDown,
   onDeleteRow,
 }: DataTableProps<T>) {
   return (
@@ -89,6 +91,7 @@ export function DataTable<T extends { id: string }>({
                           value={raw}
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
+                          onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
@@ -111,6 +114,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
+                          onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}

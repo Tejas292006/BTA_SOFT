@@ -6,6 +6,10 @@ export type ScreenId =
   | 'supplier-master'
   | 'agent-master'
   | 'item-master'
+  | 'cut-master'
+  | 'transport-master'
+  | 'city-master'
+  | 'state-master'
   | 'masters'
   | 'payment-advise'
   | 'goods-return-advise';
@@ -14,7 +18,9 @@ export type MasterTabId =
   | 'party'
   | 'supplier'
   | 'item'
+  | 'cut'
   | 'city'
+  | 'state'
   | 'unit'
   | 'transport'
   | 'broker'
@@ -85,6 +91,30 @@ export const SCREEN_META: Record<
     subtitle: 'Manage fabric qualities, rate slabs, shrink/weight specs & images',
     icon: 'inventory_2',
     badge: 'Ctrl+D',
+  },
+  'cut-master': {
+    title: 'Cut Master',
+    subtitle: 'Manage fabric cut names, units, cut types & display order',
+    icon: 'content_cut',
+    badge: 'Cut',
+  },
+  'transport-master': {
+    title: 'Transport Master',
+    subtitle: 'Manage transporters, routes, GSTIN & contact details',
+    icon: 'local_shipping',
+    badge: 'Transport',
+  },
+  'city-master': {
+    title: 'City Master',
+    subtitle: 'Manage cities linked to State Master with STD & PIN codes',
+    icon: 'location_city',
+    badge: 'City',
+  },
+  'state-master': {
+    title: 'State Master',
+    subtitle: 'Manage states, countries & GST state codes',
+    icon: 'map',
+    badge: 'State',
   },
   'payment-advise': {
     title: 'Payment Advise',
@@ -162,9 +192,11 @@ export const MASTER_NAV_ITEMS: NavEntryItem[] = [
   { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters', targetScreen: 'supplier-master' },
   { id: 'agent-master', label: 'Agent Master', icon: 'handshake', category: 'Masters', targetScreen: 'agent-master' },
   { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters', targetScreen: 'item-master' },
-  { id: 'city-master', label: 'City / Despatch Master', icon: 'location_city', category: 'Masters', targetScreen: 'masters', masterTab: 'city' },
+  { id: 'cut-master', label: 'Cut Master', icon: 'content_cut', category: 'Masters', targetScreen: 'cut-master' },
+  { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters', targetScreen: 'transport-master' },
+  { id: 'city-master', label: 'City Master', icon: 'location_city', category: 'Masters', targetScreen: 'city-master' },
+  { id: 'state-master', label: 'State Master', icon: 'map', category: 'Masters', targetScreen: 'state-master' },
   { id: 'unit-master', label: 'Unit Master (cm, m, mtr)', icon: 'straighten', category: 'Masters', targetScreen: 'masters', masterTab: 'unit' },
-  { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters', targetScreen: 'masters', masterTab: 'transport' },
   { id: 'payment-mode-master', label: 'Payment Mode Master', icon: 'credit_card', category: 'Masters', targetScreen: 'masters', masterTab: 'payment-mode' },
   { id: 'sample-type-master', label: 'Sample Type Master', icon: 'style', category: 'Masters', targetScreen: 'masters', masterTab: 'sample-type' },
   { id: 'sundry-master', label: 'Sundry Charge Master', icon: 'tune', category: 'Masters', targetScreen: 'masters', masterTab: 'sundry' },
