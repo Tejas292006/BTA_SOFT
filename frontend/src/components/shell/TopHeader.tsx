@@ -24,7 +24,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const meta = SCREEN_META[activeScreen];
 
   return (
-    <header className="h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-20">
+    <header className="h-11 bg-white/95 backdrop-blur border-b border-slate-200 px-3 lg:px-4 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-20">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"

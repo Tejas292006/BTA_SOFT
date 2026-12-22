@@ -62,17 +62,17 @@ export function useKeyboardShortcuts({
         case 'a':
           e.preventDefault();
           onClosePalette();
-          onNavigate('masters', 'party');
+          onNavigate('party-master');
           break;
         case 'b':
           e.preventDefault();
           onClosePalette();
-          onNavigate('masters', 'supplier');
+          onNavigate('supplier-master');
           break;
         case 'd':
           e.preventDefault();
           onClosePalette();
-          onNavigate('masters', 'item');
+          onNavigate('item-master');
           break;
         case 'o':
         case 'p':

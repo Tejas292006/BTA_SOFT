@@ -1,4 +1,5 @@
 import {
+  BalanceType,
   BrokerRole,
   ItemCategory,
   Prisma,
@@ -40,6 +41,38 @@ function parseNullableNum(val: unknown): number | null {
   if (val === null || val === undefined || val === '') return null;
   const parsed = Number.parseFloat(String(val).trim());
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseBool(val: unknown, fallback = false): boolean {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') {
+    const upper = val.trim().toUpperCase();
+    if (upper === 'YES' || upper === 'TRUE' || upper === '1') return true;
+    if (upper === 'NO' || upper === 'FALSE' || upper === '0') return false;
+  }
+  return fallback;
+}
+
+function parseIntSafe(val: unknown, fallback = 0): number {
+  if (val === undefined || val === null || val === '') return fallback;
+  const parsed = Number.parseInt(String(val).trim(), 10);
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : fallback;
+}
+
+function parseBalanceType(val: unknown, fallback: BalanceType = 'DR'): BalanceType {
+  const upper = typeof val === 'string' ? val.trim().toUpperCase() : '';
+  if (upper === 'CR') return 'CR';
+  if (upper === 'DR') return 'DR';
+  return fallback;
+}
+
+async function ensureMillExists(companyId: string, millName: string | null): Promise<void> {
+  if (!millName) return;
+  await prisma.millWeaver.upsert({
+    where: { companyId_name: { companyId, name: millName } },
+    update: {},
+    create: { companyId, name: millName },
+  });
 }
 
 function handlePrismaError(err: unknown, res: Response, next: NextFunction, entityLabel: string) {
@@ -213,40 +246,84 @@ mastersRouter.get('/parties', async (_req, res, next) => {
   }
 });
 
+function buildPartyData(body: Record<string, unknown>, name: string, city: string) {
+  const sideDays = parseIntSafe(body.sideDays ?? body.creditDays, 0);
+  return {
+    code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
+    name,
+    chqPrintName: cleanOptionalString(body.chqPrintName)?.toUpperCase() ?? null,
+    mergeCompany: cleanOptionalString(body.mergeCompany)?.toUpperCase() ?? null,
+    city,
+    address: cleanOptionalString(body.address),
+    address2: cleanOptionalString(body.address2),
+    address3: cleanOptionalString(body.address3),
+    state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
+    gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
+    pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
+    aadharNo: cleanOptionalString(body.aadharNo),
+    phone: cleanOptionalString(body.phone),
+    mobile1: cleanOptionalString(body.mobile1),
+    mobile2: cleanOptionalString(body.mobile2),
+    email: cleanOptionalString(body.email),
+    creditDays: parseIntSafe(body.creditDays ?? body.sideDays, sideDays),
+    sideDays,
+    daysLimit: parseIntSafe(body.daysLimit, 0),
+    defaultTransportId: cleanOptionalString(body.defaultTransportId),
+    defaultAgentId: cleanOptionalString(body.defaultAgentId),
+    detailInfo: parseBool(body.detailInfo, false),
+    contactPerson: cleanOptionalString(body.contactPerson),
+    cpMobileNo: cleanOptionalString(body.cpMobileNo),
+    bankName: cleanOptionalString(body.bankName)?.toUpperCase() ?? null,
+    bankAcNo: cleanOptionalString(body.bankAcNo),
+    ifscCode: cleanOptionalString(body.ifscCode)?.toUpperCase() ?? null,
+    commPercent: parseNum(body.commPercent, 0),
+    interestPercent: parseNum(body.interestPercent, 0),
+    postage: parseNum(body.postage, 0),
+    adhatPercent: parseNum(body.adhatPercent, 0),
+    drLimit: parseNum(body.drLimit, 0),
+    remark: cleanOptionalString(body.remark),
+    terms1: cleanOptionalString(body.terms1),
+    terms2: cleanOptionalString(body.terms2),
+    terms3: cleanOptionalString(body.terms3),
+    terms4: cleanOptionalString(body.terms4),
+    mobileApp: parseBool(body.mobileApp, false),
+    openingBalance: parseNum(body.openingBalance, 0),
+    openingBalanceType: parseBalanceType(body.openingBalanceType, 'DR'),
+  };
+}
+
 mastersRouter.post('/parties', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const defaultAgentId = cleanOptionalString(body.defaultAgentId);
+    const defaultTransportId = cleanOptionalString(body.defaultTransportId);
 
     if (!name) {
-      res.status(400).json({ error: 'Party name is required.' });
+      res.status(400).json({ error: 'Party Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Party Master.' });
+      return;
+    }
+    if (!defaultAgentId) {
+      res.status(400).json({ error: 'Agent Name is compulsory in Party Master.' });
+      return;
+    }
+    if (!defaultTransportId) {
+      res.status(400).json({ error: 'Transport is compulsory in Party Master.' });
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
-
-    const creditDays =
-      body.creditDays !== undefined && body.creditDays !== ''
-        ? Math.max(0, Number.parseInt(String(body.creditDays), 10) || 0)
-        : 0;
 
     const created = await prisma.party.create({
       data: {
         companyId: ctx.companyId,
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        city,
-        address: cleanOptionalString(body.address),
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
-        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
-        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
-        phone: cleanOptionalString(body.phone),
-        email: cleanOptionalString(body.email),
-        creditDays,
-        defaultTransportId: cleanOptionalString(body.defaultTransportId),
-        defaultAgentId: cleanOptionalString(body.defaultAgentId),
+        ...buildPartyData(body, name, city),
       },
     });
 
@@ -261,10 +338,26 @@ mastersRouter.put('/parties/:id', async (req: Request, res: Response, next: Next
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const defaultAgentId = cleanOptionalString(body.defaultAgentId);
+    const defaultTransportId = cleanOptionalString(body.defaultTransportId);
+
     if (!name) {
-      res.status(400).json({ error: 'Party name is required.' });
+      res.status(400).json({ error: 'Party Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Party Master.' });
+      return;
+    }
+    if (!defaultAgentId) {
+      res.status(400).json({ error: 'Agent Name is compulsory in Party Master.' });
+      return;
+    }
+    if (!defaultTransportId) {
+      res.status(400).json({ error: 'Transport is compulsory in Party Master.' });
       return;
     }
 
@@ -274,30 +367,11 @@ mastersRouter.put('/parties/:id', async (req: Request, res: Response, next: Next
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
-
-    const creditDays =
-      body.creditDays !== undefined && body.creditDays !== ''
-        ? Math.max(0, Number.parseInt(String(body.creditDays), 10) || 0)
-        : 0;
 
     const updated = await prisma.party.update({
       where: { id },
-      data: {
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        city,
-        address: cleanOptionalString(body.address),
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
-        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
-        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
-        phone: cleanOptionalString(body.phone),
-        email: cleanOptionalString(body.email),
-        creditDays,
-        defaultTransportId: cleanOptionalString(body.defaultTransportId),
-        defaultAgentId: cleanOptionalString(body.defaultAgentId),
-      },
+      data: buildPartyData(body, name, city),
     });
 
     invalidateWorkspaceCache();
@@ -337,33 +411,72 @@ mastersRouter.get('/suppliers', async (_req, res, next) => {
   }
 });
 
+function buildSupplierData(body: Record<string, unknown>, name: string, city: string) {
+  return {
+    code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
+    name,
+    chqPrintName: cleanOptionalString(body.chqPrintName)?.toUpperCase() ?? null,
+    mergeCompany: cleanOptionalString(body.mergeCompany)?.toUpperCase() ?? null,
+    city,
+    address: cleanOptionalString(body.address),
+    address2: cleanOptionalString(body.address2),
+    address3: cleanOptionalString(body.address3),
+    state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
+    gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
+    pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
+    aadharNo: cleanOptionalString(body.aadharNo),
+    phone: cleanOptionalString(body.phone),
+    mobile1: cleanOptionalString(body.mobile1),
+    mobile2: cleanOptionalString(body.mobile2),
+    email: cleanOptionalString(body.email),
+    defaultSuppAgentId: cleanOptionalString(body.defaultSuppAgentId),
+    defaultTransportId: cleanOptionalString(body.defaultTransportId),
+    detailInfo: parseBool(body.detailInfo, false),
+    contactPerson: cleanOptionalString(body.contactPerson),
+    cpMobileNo: cleanOptionalString(body.cpMobileNo),
+    bankName: cleanOptionalString(body.bankName)?.toUpperCase() ?? null,
+    bankAcNo: cleanOptionalString(body.bankAcNo),
+    ifscCode: cleanOptionalString(body.ifscCode)?.toUpperCase() ?? null,
+    commPercent: parseNum(body.commPercent, 0),
+    interestPercent: parseNum(body.interestPercent, 0),
+    sideDays: parseIntSafe(body.sideDays, 0),
+    drLimit: parseNum(body.drLimit, 0),
+    remark: cleanOptionalString(body.remark),
+  };
+}
+
 mastersRouter.post('/suppliers', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const defaultSuppAgentId = cleanOptionalString(body.defaultSuppAgentId);
+    const defaultTransportId = cleanOptionalString(body.defaultTransportId);
 
     if (!name) {
-      res.status(400).json({ error: 'Supplier name is required.' });
+      res.status(400).json({ error: 'Supplier Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Supplier Master.' });
+      return;
+    }
+    if (!defaultSuppAgentId) {
+      res.status(400).json({ error: 'Agent is compulsory in Supplier Master.' });
+      return;
+    }
+    if (!defaultTransportId) {
+      res.status(400).json({ error: 'Transport is compulsory in Supplier Master.' });
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
     const created = await prisma.supplier.create({
       data: {
         companyId: ctx.companyId,
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        city,
-        address: cleanOptionalString(body.address),
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
-        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
-        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
-        phone: cleanOptionalString(body.phone),
-        email: cleanOptionalString(body.email),
-        defaultSuppAgentId: cleanOptionalString(body.defaultSuppAgentId),
+        ...buildSupplierData(body, name, city),
       },
     });
 
@@ -378,10 +491,26 @@ mastersRouter.put('/suppliers/:id', async (req: Request, res: Response, next: Ne
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const defaultSuppAgentId = cleanOptionalString(body.defaultSuppAgentId);
+    const defaultTransportId = cleanOptionalString(body.defaultTransportId);
+
     if (!name) {
-      res.status(400).json({ error: 'Supplier name is required.' });
+      res.status(400).json({ error: 'Supplier Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Supplier Master.' });
+      return;
+    }
+    if (!defaultSuppAgentId) {
+      res.status(400).json({ error: 'Agent is compulsory in Supplier Master.' });
+      return;
+    }
+    if (!defaultTransportId) {
+      res.status(400).json({ error: 'Transport is compulsory in Supplier Master.' });
       return;
     }
 
@@ -391,23 +520,11 @@ mastersRouter.put('/suppliers/:id', async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
     const updated = await prisma.supplier.update({
       where: { id },
-      data: {
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        city,
-        address: cleanOptionalString(body.address),
-        state: cleanOptionalString(body.state)?.toUpperCase() ?? null,
-        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
-        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
-        phone: cleanOptionalString(body.phone),
-        email: cleanOptionalString(body.email),
-        defaultSuppAgentId: cleanOptionalString(body.defaultSuppAgentId),
-      },
+      data: buildSupplierData(body, name, city),
     });
 
     invalidateWorkspaceCache();
@@ -440,8 +557,51 @@ mastersRouter.delete('/suppliers/:id', async (req: Request, res: Response, next:
 
 function normalizeCategory(val: unknown): ItemCategory {
   const upper = typeof val === 'string' ? val.trim().toUpperCase() : 'FINISH';
-  if (upper === 'YARN' || upper === 'GREY') return upper;
+  if (upper.includes('YARN')) return 'YARN';
+  if (upper.includes('GREY')) return 'GREY';
   return 'FINISH';
+}
+
+function buildItemData(body: Record<string, unknown>, name: string, groupName: string, millName: string) {
+  const lumpRate = parseNum(body.lumpRate, 0);
+  const rightCutRate = parseNum(body.rightCutRate, 0);
+  const saffariRate = parseNum(body.saffariRate, 0);
+  const thanRate = parseNum(body.thanRate, 0);
+  const tlRate = parseNum(body.tlRate, 0);
+  const greyRate = parseNum(body.greyRate, 0);
+  const explicitDefaultRate = parseNum(body.defaultRate, 0);
+  const defaultRate =
+    explicitDefaultRate > 0
+      ? explicitDefaultRate
+      : rightCutRate || lumpRate || thanRate || saffariRate || tlRate || greyRate || 0;
+
+  return {
+    code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
+    name,
+    groupName,
+    category: normalizeCategory(body.category ?? groupName),
+    hsnCode: cleanOptionalString(body.hsnCode),
+    width: cleanOptionalString(body.width),
+    lumpRate,
+    rightCutRate,
+    saffariRate,
+    thanRate,
+    tlRate,
+    greyRate,
+    weightPerMtr: parseNullableNum(body.weightPerMtr),
+    wtVariance: parseNullableNum(body.wtVariance),
+    minShrinkPercent: parseNullableNum(body.minShrinkPercent),
+    maxShrinkPercent: parseNullableNum(body.maxShrinkPercent),
+    yarnWastePercent: parseNullableNum(body.yarnWastePercent),
+    pick: cleanOptionalString(body.pick),
+    millName,
+    imageData: typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null,
+    defaultCut: parseNullableNum(body.defaultCut),
+    defaultRate,
+    defaultRateOn: cleanOptionalString(body.defaultRateOn)?.toUpperCase() ?? 'MTR',
+    gstPercent: parseNum(body.gstPercent, 5),
+    description: cleanOptionalString(body.description),
+  };
 }
 
 mastersRouter.get('/items', async (_req, res, next) => {
@@ -456,28 +616,30 @@ mastersRouter.get('/items', async (_req, res, next) => {
 mastersRouter.post('/items', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const groupName = cleanOptionalString(body.groupName ?? body.category)?.toUpperCase() ?? '';
+    const millName = cleanOptionalString(body.millName)?.toUpperCase() ?? '';
+
     if (!name) {
-      res.status(400).json({ error: 'Item name is required.' });
+      res.status(400).json({ error: 'Item Name is required.' });
+      return;
+    }
+    if (!groupName) {
+      res.status(400).json({ error: 'Group Name is compulsory in Item Master.' });
+      return;
+    }
+    if (!millName) {
+      res.status(400).json({ error: 'Mill Name is compulsory in Item Master.' });
       return;
     }
 
-    const defaultRateOn =
-      cleanOptionalString(body.defaultRateOn)?.toUpperCase() ?? 'MTR';
+    await ensureMillExists(ctx.companyId, millName);
 
     const created = await prisma.item.create({
       data: {
         companyId: ctx.companyId,
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        category: normalizeCategory(body.category),
-        hsnCode: cleanOptionalString(body.hsnCode),
-        defaultCut: parseNullableNum(body.defaultCut),
-        defaultRate: parseNum(body.defaultRate, 0),
-        defaultRateOn,
-        gstPercent: parseNum(body.gstPercent, 5),
-        description: cleanOptionalString(body.description),
+        ...buildItemData(body, name, groupName, millName),
       },
     });
     invalidateWorkspaceCache();
@@ -491,10 +653,21 @@ mastersRouter.put('/items/:id', async (req: Request, res: Response, next: NextFu
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    const groupName = cleanOptionalString(body.groupName ?? body.category)?.toUpperCase() ?? '';
+    const millName = cleanOptionalString(body.millName)?.toUpperCase() ?? '';
+
     if (!name) {
-      res.status(400).json({ error: 'Item name is required.' });
+      res.status(400).json({ error: 'Item Name is required.' });
+      return;
+    }
+    if (!groupName) {
+      res.status(400).json({ error: 'Group Name is compulsory in Item Master.' });
+      return;
+    }
+    if (!millName) {
+      res.status(400).json({ error: 'Mill Name is compulsory in Item Master.' });
       return;
     }
 
@@ -504,19 +677,11 @@ mastersRouter.put('/items/:id', async (req: Request, res: Response, next: NextFu
       return;
     }
 
+    await ensureMillExists(ctx.companyId, millName);
+
     const updated = await prisma.item.update({
       where: { id },
-      data: {
-        code: cleanOptionalString(body.code)?.toUpperCase() ?? null,
-        name,
-        category: normalizeCategory(body.category),
-        hsnCode: cleanOptionalString(body.hsnCode),
-        defaultCut: parseNullableNum(body.defaultCut),
-        defaultRate: parseNum(body.defaultRate, 0),
-        defaultRateOn: cleanOptionalString(body.defaultRateOn)?.toUpperCase() ?? 'MTR',
-        gstPercent: parseNum(body.gstPercent, 5),
-        description: cleanOptionalString(body.description),
-      },
+      data: buildItemData(body, name, groupName, millName),
     });
     invalidateWorkspaceCache();
     res.json({ item: updated });
@@ -729,9 +894,15 @@ mastersRouter.delete('/transports/:id', async (req: Request, res: Response, next
 // BROKERS / AGENTS / SUB-AGENTS / SALESMEN
 // ---------------------------------------------------------------------------
 
-function normalizeBrokerRole(raw: unknown): BrokerRole {
-  const upper = typeof raw === 'string' ? raw.trim().toUpperCase() : 'AGENT';
-  if (upper === 'SUPP_AGENT' || upper === 'SUB_AGENT' || upper === 'SALESMAN') return upper;
+function normalizeBrokerRole(raw: unknown, agentFor?: string | null): BrokerRole {
+  const upper = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (upper === 'AGENT' || upper === 'SUPP_AGENT' || upper === 'SUB_AGENT' || upper === 'SALESMAN') {
+    return upper;
+  }
+  const af = (agentFor ?? '').toUpperCase();
+  if (af.includes('SUPP') || af.includes('MILL')) return 'SUPP_AGENT';
+  if (af.includes('SUB')) return 'SUB_AGENT';
+  if (af.includes('SALES')) return 'SALESMAN';
   return 'AGENT';
 }
 
@@ -747,16 +918,25 @@ mastersRouter.get('/brokers', async (_req, res, next) => {
 mastersRouter.post('/brokers', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
-    const role = normalizeBrokerRole(body.role);
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const agentFor = cleanOptionalString(body.agentFor)?.toUpperCase() ?? '';
+    const role = normalizeBrokerRole(body.role, agentFor);
 
     if (!name) {
-      res.status(400).json({ error: 'Broker / Agent name is required.' });
+      res.status(400).json({ error: 'Agent Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Agent Master.' });
+      return;
+    }
+    if (!agentFor) {
+      res.status(400).json({ error: 'Agent For is compulsory in Agent Master.' });
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
     const created = await prisma.broker.create({
@@ -764,16 +944,24 @@ mastersRouter.post('/brokers', async (req: Request, res: Response, next: NextFun
         companyId: ctx.companyId,
         name,
         role,
+        agentFor,
+        address: cleanOptionalString(body.address),
+        address2: cleanOptionalString(body.address2),
+        address3: cleanOptionalString(body.address3),
         commPercent: parseNum(body.commPercent, 0),
         city,
         phone: cleanOptionalString(body.phone),
+        mobileNo: cleanOptionalString(body.mobileNo),
+        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
+        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
+        aadharNo: cleanOptionalString(body.aadharNo),
       },
     });
 
     invalidateWorkspaceCache();
     res.status(201).json({ item: { ...created, commPercent: Number(created.commPercent) } });
   } catch (err) {
-    handlePrismaError(err, res, next, 'Broker');
+    handlePrismaError(err, res, next, 'Agent');
   }
 });
 
@@ -781,21 +969,31 @@ mastersRouter.put('/brokers/:id', async (req: Request, res: Response, next: Next
   try {
     const ctx = await getActiveContext();
     const id = paramStr(req.params.id);
-    const body = req.body ?? {};
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
-    const role = normalizeBrokerRole(body.role);
+    const city = cleanOptionalString(body.city)?.toUpperCase() ?? '';
+    const agentFor = cleanOptionalString(body.agentFor)?.toUpperCase() ?? '';
+    const role = normalizeBrokerRole(body.role, agentFor);
+
     if (!name) {
-      res.status(400).json({ error: 'Broker / Agent name is required.' });
+      res.status(400).json({ error: 'Agent Name is required.' });
+      return;
+    }
+    if (!city) {
+      res.status(400).json({ error: 'City is compulsory in Agent Master.' });
+      return;
+    }
+    if (!agentFor) {
+      res.status(400).json({ error: 'Agent For is compulsory in Agent Master.' });
       return;
     }
 
     const existing = await prisma.broker.findFirst({ where: { id, companyId: ctx.companyId } });
     if (!existing) {
-      res.status(404).json({ error: 'Broker not found.' });
+      res.status(404).json({ error: 'Agent not found.' });
       return;
     }
 
-    const city = cleanOptionalString(body.city)?.toUpperCase() ?? null;
     await ensureCityExists(ctx.companyId, city);
 
     const updated = await prisma.broker.update({
@@ -803,16 +1001,24 @@ mastersRouter.put('/brokers/:id', async (req: Request, res: Response, next: Next
       data: {
         name,
         role,
+        agentFor,
+        address: cleanOptionalString(body.address),
+        address2: cleanOptionalString(body.address2),
+        address3: cleanOptionalString(body.address3),
         commPercent: parseNum(body.commPercent, 0),
         city,
         phone: cleanOptionalString(body.phone),
+        mobileNo: cleanOptionalString(body.mobileNo),
+        gstin: cleanOptionalString(body.gstin)?.toUpperCase() ?? null,
+        pan: cleanOptionalString(body.pan)?.toUpperCase() ?? null,
+        aadharNo: cleanOptionalString(body.aadharNo),
       },
     });
 
     invalidateWorkspaceCache();
     res.json({ item: { ...updated, commPercent: Number(updated.commPercent) } });
   } catch (err) {
-    handlePrismaError(err, res, next, 'Broker');
+    handlePrismaError(err, res, next, 'Agent');
   }
 });
 

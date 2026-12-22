@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { getCachedWorkspaceContext } from '../../lib/workspaceStore';
 
 export type MasterEntityKind = 'party' | 'supplier';
 
@@ -9,6 +10,9 @@ export interface CreatedMasterRecord {
   city: string | null;
   phone: string | null;
   gstin: string | null;
+  defaultTransportId?: string | null;
+  defaultAgentId?: string | null;
+  defaultSuppAgentId?: string | null;
 }
 
 interface QuickMasterModalProps {
@@ -29,16 +33,31 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
+  const [agentId, setAgentId] = useState('');
+  const [transportId, setTransportId] = useState('');
   const [phone, setPhone] = useState('');
   const [gstin, setGstin] = useState('');
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const cachedCtx = getCachedWorkspaceContext();
+  const transports = cachedCtx?.transports ?? [];
+  const brokers = cachedCtx?.brokers ?? [];
+
   useEffect(() => {
     if (kind) {
+      const ctx = getCachedWorkspaceContext();
       setName('');
-      setCity('');
+      setCity(ctx?.defaults.despatch || ctx?.cities[0] || '');
+      setTransportId(ctx?.defaults.transportId || ctx?.transports[0]?.id || '');
+      if (kind === 'party') {
+        const defaultAg = ctx?.defaults.agentId || ctx?.brokers.find((b) => b.role === 'AGENT')?.id || ctx?.brokers[0]?.id || '';
+        setAgentId(defaultAg);
+      } else {
+        const defaultSa = ctx?.brokers.find((b) => b.role === 'SUPP_AGENT')?.id || ctx?.brokers[0]?.id || '';
+        setAgentId(defaultSa);
+      }
       setPhone('');
       setGstin('');
       setAddress('');
@@ -57,7 +76,19 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError(`${isParty ? 'Party' : 'Supplier'} name is required.`);
+      setError(`${isParty ? 'Party' : 'Supplier'} Name is required.`);
+      return;
+    }
+    if (!city.trim()) {
+      setError('City is compulsory.');
+      return;
+    }
+    if (!agentId) {
+      setError('Agent Name is compulsory.');
+      return;
+    }
+    if (!transportId) {
+      setError('Transport is compulsory.');
       return;
     }
 
@@ -69,7 +100,9 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: trimmedName,
-          city: city.trim() || null,
+          city: city.trim(),
+          ...(isParty ? { defaultAgentId: agentId } : { defaultSuppAgentId: agentId }),
+          defaultTransportId: transportId,
           phone: phone.trim() || null,
           gstin: gstin.trim() || null,
           address: address.trim() || null,
@@ -148,10 +181,11 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="quick-master-city" className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                City (from City Master)
+                City *
               </label>
               <select
                 id="quick-master-city"
+                required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
@@ -160,6 +194,48 @@ export const QuickMasterModal: React.FC<QuickMasterModalProps> = ({
                 {existingCities.map((c) => (
                   <option key={c} value={c}>
                     {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="quick-master-agent" className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                {isParty ? 'Agent Name *' : 'Agent *'}
+              </label>
+              <select
+                id="quick-master-agent"
+                required
+                value={agentId}
+                onChange={(e) => setAgentId(e.target.value)}
+                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+              >
+                <option value="">Select Agent...</option>
+                {brokers.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="quick-master-transport" className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Transport *
+              </label>
+              <select
+                id="quick-master-transport"
+                required
+                value={transportId}
+                onChange={(e) => setTransportId(e.target.value)}
+                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-[13px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600"
+              >
+                <option value="">Select Transport...</option>
+                {transports.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
                   </option>
                 ))}
               </select>

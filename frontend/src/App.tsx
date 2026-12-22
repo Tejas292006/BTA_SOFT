@@ -5,7 +5,11 @@ import { FinishOfferWindow } from './features/finish-offer/FinishOfferWindow';
 import { FinishSalesInvoiceWindow } from './features/finish-sales-invoice/FinishSalesInvoiceWindow';
 import { GoodsReturnAdviseWindow } from './features/goods-return-advise/GoodsReturnAdviseWindow';
 import { DashboardWorkspace } from './features/home/DashboardWorkspace';
+import { AgentMasterWindow } from './features/masters/AgentMasterWindow';
+import { ItemMasterWindow } from './features/masters/ItemMasterWindow';
 import { MastersWorkspace } from './features/masters/MastersWorkspace';
+import { PartyMasterWindow } from './features/masters/PartyMasterWindow';
+import { SupplierMasterWindow } from './features/masters/SupplierMasterWindow';
 import { PaymentAdviseWindow } from './features/payment-advise/PaymentAdviseWindow';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { fetchWorkspaceContext } from './lib/workspaceStore';
@@ -66,6 +70,30 @@ export const App: React.FC = () => {
       )}
       {activeScreen === 'finish-sales-invoice' && (
         <FinishSalesInvoiceWindow
+          onClose={() => handleNavigate('dashboard')}
+          onStatusToast={handleStatusToast}
+        />
+      )}
+      {activeScreen === 'party-master' && (
+        <PartyMasterWindow
+          onClose={() => handleNavigate('dashboard')}
+          onStatusToast={handleStatusToast}
+        />
+      )}
+      {activeScreen === 'supplier-master' && (
+        <SupplierMasterWindow
+          onClose={() => handleNavigate('dashboard')}
+          onStatusToast={handleStatusToast}
+        />
+      )}
+      {activeScreen === 'agent-master' && (
+        <AgentMasterWindow
+          onClose={() => handleNavigate('dashboard')}
+          onStatusToast={handleStatusToast}
+        />
+      )}
+      {activeScreen === 'item-master' && (
+        <ItemMasterWindow
           onClose={() => handleNavigate('dashboard')}
           onStatusToast={handleStatusToast}
         />

@@ -41,7 +41,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   actionSlot,
   className = '',
 }) => {
-  const baseInput = `w-full h-9 rounded-lg border text-xs sm:text-[13px] px-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
+  const baseInput = `w-full h-7 rounded-md border text-xs px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
     readOnly
@@ -58,11 +58,11 @@ export const FormField: React.FC<FormFieldProps> = ({
     : undefined;
 
   return (
-    <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+    <div className={`flex flex-col gap-0.5 ${className}`}>
+      <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 leading-tight truncate">
         {label}
       </label>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         {normalizedOptions ? (
           <select
             id={id}

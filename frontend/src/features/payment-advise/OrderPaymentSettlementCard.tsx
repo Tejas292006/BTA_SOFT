@@ -135,7 +135,7 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
 
   if (!partySelected) {
     return (
-      <Card>
+      <Card className="flex flex-col min-h-0 max-h-[42%]">
         <CardHeader
           title="Order-Wise Pending Dues & Settlement"
           subtitle="Select a Party (and Supplier) above, or load a pending Party/Supplier account below"
@@ -143,16 +143,16 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
           action={<Badge tone="neutral">{summaries.length} Accounts with Dues</Badge>}
         />
         {loading ? (
-          <div className="px-5 py-6 text-xs text-slate-500">Loading pending dues summary...</div>
+          <div className="px-4 py-3 text-xs text-slate-500">Loading pending dues summary...</div>
         ) : summaries.length === 0 ? (
-          <div className="px-5 py-6 text-xs text-slate-500">
+          <div className="px-4 py-3 text-xs text-slate-500">
             No pending unpaid invoices found. Select a Party &amp; Supplier to view Finish Offers or record an advance.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto flex-1 min-h-0">
             <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="bg-slate-50/90 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <thead className="sticky top-0 z-10 bg-slate-50">
+                <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-3 py-2">Party</th>
                   <th className="px-3 py-2">Supplier</th>
                   <th className="px-3 py-2 text-right">Pending Bills</th>
@@ -304,7 +304,7 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
   };
 
   return (
-    <Card>
+    <Card className="flex flex-col min-h-0 flex-1">
       <CardHeader
         title="Order-Wise Bills & Dues Settlement"
         subtitle="Settle payments per Finish Offer (Order) and its Bills — paying less automatically keeps remaining dues open"
@@ -335,8 +335,8 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
       />
 
       {/* Order-wise Auto-Allocate Toolbar */}
-      <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+      <div className="shrink-0 px-3 py-1.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
           <span>
             Orders: <strong className="font-mono text-slate-900">{orders.length}</strong>
           </span>
@@ -351,7 +351,7 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <input
             type="number"
             min="0"
@@ -360,7 +360,7 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
             onChange={(e) => setGlobalPayInput(e.target.value)}
             placeholder="Pay amt (e.g. 5000)"
             aria-label="Total amount to settle order-wise"
-            className="h-8 w-40 rounded-lg border border-slate-200 bg-white px-2.5 text-right font-mono text-xs tabular-nums focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+            className="h-7 w-36 rounded-md border border-slate-200 bg-white px-2 text-right font-mono text-xs tabular-nums focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
           />
           <Button
             variant="primary"
@@ -381,13 +381,13 @@ export const OrderPaymentSettlementCard: React.FC<OrderPaymentSettlementCardProp
       </div>
 
       {loading ? (
-        <div className="px-5 py-6 text-xs text-slate-500">Loading Finish Offers &amp; Bills...</div>
+        <div className="px-4 py-3 text-xs text-slate-500">Loading Finish Offers &amp; Bills...</div>
       ) : visibleOrders.length === 0 && visibleUnlinkedBills.length === 0 ? (
-        <div className="px-5 py-6 text-xs text-slate-500">
+        <div className="px-4 py-3 text-xs text-slate-500">
           No pending orders or unpaid bills found for this selection. Toggle &ldquo;Show Settled&rdquo; to inspect cleared orders, or add an On-Account / Advance row below.
         </div>
       ) : (
-        <div className="divide-y divide-slate-200">
+        <div className="divide-y divide-slate-200 overflow-auto flex-1 min-h-0">
           {visibleOrders.map((order) => {
             const orderBillsPaying = order.bills.reduce(
               (s, b) => s + (payingByInvoice.get(b.invoiceId) ?? 0),

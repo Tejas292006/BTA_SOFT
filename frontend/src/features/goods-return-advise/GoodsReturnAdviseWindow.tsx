@@ -188,30 +188,30 @@ export const GoodsReturnAdviseWindow: React.FC<GoodsReturnAdviseWindowProps> = (
   };
 
   return (
-    <div className="space-y-5 pb-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left 8/12: Header + Quality/Item Detail */}
-        <div className="lg:col-span-8 space-y-5">
-          <Card>
-            <CardHeader
-              title="Goods Return & Dispatch Info"
-              icon="assignment_return"
-              action={<Badge tone="rose">Return #{form.entryNo}</Badge>}
-            />
-            <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              <FormField id="gr-entry" label="Entry No." value={form.entryNo} onChange={updateField('entryNo')} highlight tabular />
-              <FormField id="gr-no" label="Advise No." value={form.adviseNo} onChange={updateField('adviseNo')} />
-              <FormField id="gr-date" label="Advise Date" value={form.adviseDate} onChange={updateField('adviseDate')} tabular />
-              <FormField id="gr-party" label="Party Name" value={form.partyName} onChange={updateField('partyName')} className="sm:col-span-2 lg:col-span-1" />
-              <FormField id="gr-supp" label="Supplier Name" value={form.supplierName} onChange={updateField('supplierName')} className="sm:col-span-2 lg:col-span-2" />
-              <FormField id="gr-transport" label="Transport" value={form.transport} onChange={updateField('transport')} />
-              <FormField id="gr-lr-no" label="L.R. No." value={form.lrNo} onChange={updateField('lrNo')} />
-              <FormField id="gr-lr-date" label="L.R. Date" value={form.lrDate} onChange={updateField('lrDate')} placeholder="DD/MM/YYYY" tabular />
-              <FormField id="gr-remarks" label="Remarks" value={form.remarks} onChange={updateField('remarks')} className="sm:col-span-2 lg:col-span-3" />
-            </div>
-          </Card>
+    <div className="h-full flex flex-col gap-2.5 min-h-0">
+      <Card className="shrink-0">
+        <CardHeader
+          title="Goods Return & Dispatch Info"
+          icon="assignment_return"
+          action={<Badge tone="rose">Return #{form.entryNo}</Badge>}
+        />
+        <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-9 gap-2">
+          <FormField id="gr-entry" label="Entry No." value={form.entryNo} onChange={updateField('entryNo')} highlight tabular />
+          <FormField id="gr-no" label="Advise No." value={form.adviseNo} onChange={updateField('adviseNo')} />
+          <FormField id="gr-date" label="Advise Date" value={form.adviseDate} onChange={updateField('adviseDate')} tabular />
+          <FormField id="gr-party" label="Party Name" value={form.partyName} onChange={updateField('partyName')} className="col-span-2 xl:col-span-1" />
+          <FormField id="gr-supp" label="Supplier Name" value={form.supplierName} onChange={updateField('supplierName')} className="col-span-2 xl:col-span-1" />
+          <FormField id="gr-transport" label="Transport" value={form.transport} onChange={updateField('transport')} />
+          <FormField id="gr-lr-no" label="L.R. No." value={form.lrNo} onChange={updateField('lrNo')} />
+          <FormField id="gr-lr-date" label="L.R. Date" value={form.lrDate} onChange={updateField('lrDate')} placeholder="DD/MM/YYYY" tabular />
+          <FormField id="gr-remarks" label="Remarks" value={form.remarks} onChange={updateField('remarks')} />
+        </div>
+      </Card>
 
-          <Card>
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+        {/* Left 8/12: Quality/Item Detail + Bill Adjustment Detail */}
+        <div className="lg:col-span-8 flex flex-col gap-2.5 min-h-0">
+          <Card className="flex-1 min-h-0 flex flex-col">
             <CardHeader
               title="Quality / Item Detail"
               subtitle="Returned goods quantities and rate calculation"
@@ -231,19 +231,59 @@ export const GoodsReturnAdviseWindow: React.FC<GoodsReturnAdviseWindowProps> = (
               onDeleteRow={deleteQualityRow}
             />
           </Card>
+
+          <Card className="flex-1 min-h-0 flex flex-col">
+            <CardHeader
+              title="Bill Adjustment Detail"
+              subtitle="Apply credit against outstanding bills"
+              icon="receipt_long"
+              action={
+                <div className="flex items-center gap-3">
+                  <div className="hidden sm:flex items-center gap-4 text-xs">
+                    <span className="text-slate-500">
+                      Balance: <strong className="font-mono text-slate-900">₹{totals.balance}</strong>
+                    </span>
+                    <span className="text-slate-500">
+                      Total Adj: <strong className="font-mono text-brand-700">₹{totals.totalAdj}</strong>
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon="add"
+                    onClick={() => {
+                      const next = createAdjRow(adjRows.length + 1);
+                      setAdjRows((prev) => [...prev, next]);
+                      setSelectedAdjId(next.id);
+                    }}
+                  >
+                    Add Adjustment
+                  </Button>
+                </div>
+              }
+            />
+            <DataTable
+              columns={ADJUSTMENT_COLUMNS}
+              rows={adjRows}
+              selectedRowId={selectedAdjId}
+              onSelectRow={setSelectedAdjId}
+              onCellChange={handleAdjChange}
+              onDeleteRow={deleteAdjRow}
+            />
+          </Card>
         </div>
 
         {/* Right 4/12: Add/Less Detail Information */}
-        <Card className="lg:col-span-4 h-fit">
+        <Card className="lg:col-span-4 flex flex-col min-h-0">
           <CardHeader title="Add / Less Detail Information" subtitle="Tax & net return summary" icon="calculate" />
-          <div className="p-4 sm:p-5 space-y-3.5 text-xs">
-            <div className="grid grid-cols-2 gap-3 pb-3 border-b border-slate-100">
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <div className="text-[11px] text-slate-500">Total Pcs</div>
+          <div className="p-3 flex-1 overflow-y-auto space-y-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-2.5 pb-2 border-b border-slate-100">
+              <div className="rounded-lg bg-slate-50 p-2">
+                <div className="text-[10px] text-slate-500">Total Pcs</div>
                 <div className="font-mono text-sm font-bold text-slate-900">{totals.pcs}</div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <div className="text-[11px] text-slate-500">Total Mtrs / Kgs</div>
+              <div className="rounded-lg bg-slate-50 p-2">
+                <div className="text-[10px] text-slate-500">Total Mtrs / Kgs</div>
                 <div className="font-mono text-sm font-bold text-slate-900">{totals.qty}</div>
               </div>
             </div>
@@ -253,15 +293,15 @@ export const GoodsReturnAdviseWindow: React.FC<GoodsReturnAdviseWindowProps> = (
               <span className="font-mono font-semibold text-slate-900">₹{totals.gross}</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <FormField id="gr-add" label="Amount Add" value={amountAdd} onChange={setAmountAdd} tabular />
               <FormField id="gr-less" label="Amount Less" value={amountLess} onChange={setAmountLess} tabular />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 items-end">
+            <div className="grid grid-cols-2 gap-2.5 items-end">
               <FormField id="gr-gst" label="GST %" value={gstPercent} onChange={setGstPercent} tabular />
-              <div className="h-9 px-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-[11px] text-slate-500">GST Amt</span>
+              <div className="h-7 px-2 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span className="text-[10px] text-slate-500">GST Amt</span>
                 <span className="font-mono font-semibold text-slate-900">₹{totals.gst}</span>
               </div>
             </div>
@@ -271,54 +311,13 @@ export const GoodsReturnAdviseWindow: React.FC<GoodsReturnAdviseWindowProps> = (
               <span className="font-mono text-slate-900">₹{totals.roundOff}</span>
             </div>
 
-            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 flex items-center justify-between">
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5 flex items-center justify-between">
               <span className="font-display text-sm font-bold text-rose-900">Net Amount</span>
-              <span className="font-mono text-lg font-bold text-rose-700">₹{totals.net}</span>
+              <span className="font-mono text-base font-bold text-rose-700">₹{totals.net}</span>
             </div>
           </div>
         </Card>
       </div>
-
-      {/* Bill Adjustment Detail */}
-      <Card>
-        <CardHeader
-          title="Bill Adjustment Detail"
-          subtitle="Apply credit against outstanding bills"
-          icon="receipt_long"
-          action={
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-4 text-xs">
-                <span className="text-slate-500">
-                  Balance: <strong className="font-mono text-slate-900">₹{totals.balance}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Total Adj: <strong className="font-mono text-brand-700">₹{totals.totalAdj}</strong>
-                </span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                icon="add"
-                onClick={() => {
-                  const next = createAdjRow(adjRows.length + 1);
-                  setAdjRows((prev) => [...prev, next]);
-                  setSelectedAdjId(next.id);
-                }}
-              >
-                Add Adjustment
-              </Button>
-            </div>
-          }
-        />
-        <DataTable
-          columns={ADJUSTMENT_COLUMNS}
-          rows={adjRows}
-          selectedRowId={selectedAdjId}
-          onSelectRow={setSelectedAdjId}
-          onCellChange={handleAdjChange}
-          onDeleteRow={deleteAdjRow}
-        />
-      </Card>
 
       <WorkspaceActionBar
         entryLabel={`Goods Return #${form.entryNo}`}

@@ -946,18 +946,18 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-9 w-9 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
-      <span className="material-symbols-rounded text-[18px]" aria-hidden="true">
+      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
       </span>
     </button>
   );
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="h-full flex flex-col gap-2 min-h-0">
       {errorMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -970,13 +970,13 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       )}
 
       {/* 3-Card Header */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <Card>
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
+        <Card className="xl:col-span-4">
           <CardHeader
             title="Party & Advise Info"
             icon="account_balance_wallet"
             action={
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {isLoadingContext && <Badge tone="neutral">Syncing...</Badge>}
                 <Badge tone={editingPaymentId ? 'brand' : 'amber'}>
                   {editingPaymentId ? `Editing #${form.entryNo}` : `Entry #${form.entryNo}`}
@@ -984,7 +984,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             }
           />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="pa-entry"
               label="Entry No."
@@ -1038,9 +1038,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Instrument & Bank Details" icon="account_balance" />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="pa-net"
               label="Total Settled Amt"
@@ -1052,7 +1052,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
             />
             <FormField
               id="pa-due-rem"
-              label="Remaining Bill Dues"
+              label="Remaining Dues"
               value={totals.bal}
               onChange={() => {}}
               readOnly
@@ -1090,15 +1090,16 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Commission & Ledger Posting" icon="settings_suggest" />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="pa-calc-in"
               label="Calculation In"
               value={form.calcIn}
               onChange={updateField('calcIn')}
               options={['NET AMT', 'GROSS AMT']}
+              className="col-span-2"
             />
             <FormField
               id="pa-comm-pct"
@@ -1121,6 +1122,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.postAccount}
               onChange={updateField('postAccount')}
               options={['SUPPLIER', 'PARTY']}
+              className="col-span-2"
             />
             <FormField
               id="pa-post-ldg"
@@ -1134,38 +1136,39 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         </Card>
       </div>
 
-      {/* Order-Wise Finish Offer & Bills Settlement Panel */}
-      <OrderPaymentSettlementCard
-        partySelected={Boolean(form.partyId)}
-        supplierSelected={Boolean(form.supplierId)}
-        loading={isLoadingPending}
-        orders={orders}
-        unlinkedBills={unlinkedBills}
-        summaries={pendingSummaries}
-        totals={pendingTotals}
-        activeAdjustments={rows}
-        onSelectPartySupplier={(pId, sId) => handlePartyOrSupplierSelect(pId, sId)}
-        onToggleBill={handleToggleBill}
-        onSettleFullOrder={handleSettleFullOrder}
-        onAllocateOrderAmount={handleAllocateOrderAmount}
-        onAddOrderAdvance={handleAddOrderAdvance}
-        onAutoAllocateAll={handleAutoAllocateAll}
-      />
-
-      {/* Main Adjustment Table + Sundry Sidebar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-8 flex flex-col">
-          <CardHeader
-            title="Order & Bill Adjustment Grid"
-            subtitle="Edit Paid / Adj. Amt to make partial payments — Dues After updates automatically"
-            icon="receipt"
-            action={
-              <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
-                Add Row
-              </Button>
-            }
+      {/* Main Middle Split: Left 9 cols (Order Settlement + Bill Grid), Right 3 cols (Sundry Breakdown) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
+        <div className="xl:col-span-9 flex flex-col gap-2 min-h-0">
+          {/* Order-Wise Finish Offer & Bills Settlement Panel */}
+          <OrderPaymentSettlementCard
+            partySelected={Boolean(form.partyId)}
+            supplierSelected={Boolean(form.supplierId)}
+            loading={isLoadingPending}
+            orders={orders}
+            unlinkedBills={unlinkedBills}
+            summaries={pendingSummaries}
+            totals={pendingTotals}
+            activeAdjustments={rows}
+            onSelectPartySupplier={(pId, sId) => handlePartyOrSupplierSelect(pId, sId)}
+            onToggleBill={handleToggleBill}
+            onSettleFullOrder={handleSettleFullOrder}
+            onAllocateOrderAmount={handleAllocateOrderAmount}
+            onAddOrderAdvance={handleAddOrderAdvance}
+            onAutoAllocateAll={handleAutoAllocateAll}
           />
-          <div className="flex-1">
+
+          {/* Main Adjustment Table */}
+          <Card className="flex-1 min-h-0 flex flex-col">
+            <CardHeader
+              title="Order & Bill Adjustment Grid"
+              subtitle="Edit Paid / Adj. Amt to make partial payments — Dues After updates automatically"
+              icon="receipt"
+              action={
+                <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
+                  Add Row
+                </Button>
+              }
+            />
             <DataTable
               columns={columns}
               rows={rows}
@@ -1174,59 +1177,63 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               onCellChange={handleCellChange}
               onDeleteRow={deleteRow}
             />
-          </div>
-          <div className="p-4 border-t border-slate-100 bg-slate-50/70 space-y-3">
-            <div className="flex flex-wrap items-center gap-6 text-xs">
-              <span className="text-slate-600">
-                Bill Due (Before):{' '}
-                <strong className="font-mono text-slate-900">₹{totals.dueBefore}</strong>
-              </span>
-              <span className="text-slate-600">
-                Total Settled / Adjusted:{' '}
-                <strong className="font-mono text-brand-700">₹{totals.adj}</strong>
-              </span>
-              <span className="text-slate-600">
-                Remaining Dues (After):{' '}
-                <strong
-                  className={`font-mono ${
-                    parseFloat(totals.bal) > 0.009 ? 'text-amber-700' : 'text-emerald-700'
-                  }`}
-                >
-                  ₹{totals.bal}
-                </strong>
-              </span>
-              <span className="text-slate-600">
-                Net Bank / Cash Paid:{' '}
-                <strong className="font-mono text-slate-900">₹{totals.netCashOrBank}</strong>
-              </span>
+            <div className="shrink-0 px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                <span className="text-slate-600">
+                  Due Before:{' '}
+                  <strong className="font-mono text-slate-900">₹{totals.dueBefore}</strong>
+                </span>
+                <span className="text-slate-600">
+                  Settled:{' '}
+                  <strong className="font-mono text-brand-700">₹{totals.adj}</strong>
+                </span>
+                <span className="text-slate-600">
+                  Remaining Dues:{' '}
+                  <strong
+                    className={`font-mono ${
+                      parseFloat(totals.bal) > 0.009 ? 'text-amber-700' : 'text-emerald-700'
+                    }`}
+                  >
+                    ₹{totals.bal}
+                  </strong>
+                </span>
+                <span className="text-slate-600">
+                  Net Bank/Cash:{' '}
+                  <strong className="font-mono text-slate-900">₹{totals.netCashOrBank}</strong>
+                </span>
+              </div>
+              <div className="flex-1 min-w-[240px] max-w-md">
+                <input
+                  id="long-narration"
+                  type="text"
+                  value={form.longNarration}
+                  onChange={(e) => updateField('longNarration')(e.target.value)}
+                  placeholder="Long narration for ledger voucher..."
+                  aria-label="Long Narration"
+                  className="w-full h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
             </div>
-            <FormField
-              id="long-narration"
-              label="Long Narration"
-              value={form.longNarration}
-              onChange={updateField('longNarration')}
-              placeholder="Enter detailed payment narration for ledger voucher..."
-            />
-          </div>
-        </Card>
+          </Card>
+        </div>
 
-        <Card className="lg:col-span-4">
+        <Card className="xl:col-span-3 flex flex-col min-h-0">
           <CardHeader
             title="Add / Less Sundry Breakdown"
-            subtitle={`Deductions ₹${sundrySummary.deductions.toFixed(2)} · Additions ₹${sundrySummary.additions.toFixed(2)}`}
+            subtitle={`Less ₹${sundrySummary.deductions.toFixed(2)} · Add ₹${sundrySummary.additions.toFixed(2)}`}
             icon="list_alt"
           />
-          <div className="p-4 grid grid-cols-2 gap-x-3 gap-y-2.5">
+          <div className="p-2.5 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-x-2 gap-y-1.5 content-start">
             {SUNDRY_FIELDS.map((field) => (
               <div key={field.key} className="flex flex-col gap-0.5">
-                <label className="text-[11px] font-medium text-slate-500">{field.label}</label>
+                <label className="text-[10px] font-medium text-slate-500 truncate">{field.label}</label>
                 <input
                   type="text"
                   value={sundries[field.key]}
                   onChange={(e) =>
                     setSundries((prev) => ({ ...prev, [field.key]: e.target.value }))
                   }
-                  className="h-8 rounded-lg border border-slate-200 px-2 text-right font-mono text-xs tabular-nums focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                  className="h-7 rounded-md border border-slate-200 px-2 text-right font-mono text-xs tabular-nums focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
                 />
               </div>
             ))}

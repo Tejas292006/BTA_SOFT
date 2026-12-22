@@ -32,10 +32,10 @@ export function DataTable<T extends { id: string }>({
   onDeleteRow,
 }: DataTableProps<T>) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-auto flex-1 min-h-0">
       <table className="w-full border-collapse text-left">
-        <thead>
-          <tr className="bg-slate-50/90 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <thead className="sticky top-0 z-10 bg-slate-50">
+          <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             {columns.map((col) => {
               const alignClass =
                 col.align === 'right'
@@ -46,7 +46,7 @@ export function DataTable<T extends { id: string }>({
               return (
                 <th
                   key={String(col.key)}
-                  className={`${col.widthClass ?? ''} px-2.5 py-2.5 whitespace-nowrap ${alignClass}`}
+                  className={`${col.widthClass ?? ''} px-2 py-1.5 whitespace-nowrap ${alignClass}`}
                 >
                   {col.header}
                 </th>
@@ -78,18 +78,18 @@ export function DataTable<T extends { id: string }>({
                   return (
                     <td
                       key={String(col.key)}
-                      className={`px-1.5 py-1.5 ${alignClass} ${
+                      className={`px-1 py-1 ${alignClass} ${
                         col.tabular ? 'font-mono tabular-nums' : 'font-sans'
                       }`}
                     >
                       {col.readOnly || !onCellChange ? (
-                        <span className="block px-1.5 py-1 text-slate-600 font-medium">{raw}</span>
+                        <span className="block px-1.5 py-0.5 text-slate-600 font-medium">{raw}</span>
                       ) : col.optionItems || col.options ? (
                         <select
                           value={raw}
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
-                          className={`w-full h-7 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-slate-800 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>
@@ -111,7 +111,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
-                          className={`w-full h-7 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full h-6 rounded border border-transparent bg-transparent px-1 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-200 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />
@@ -120,7 +120,7 @@ export function DataTable<T extends { id: string }>({
                   );
                 })}
                 {onDeleteRow && (
-                  <td className="px-1.5 py-1.5 text-center">
+                  <td className="px-1 py-1 text-center">
                     <button
                       type="button"
                       aria-label="Remove row"
@@ -129,9 +129,9 @@ export function DataTable<T extends { id: string }>({
                         onDeleteRow(row.id);
                       }}
                       disabled={rows.length <= 1}
-                      className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                      className="w-6 h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     >
-                      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
+                      <span className="material-symbols-rounded text-[15px]" aria-hidden="true">
                         delete
                       </span>
                     </button>

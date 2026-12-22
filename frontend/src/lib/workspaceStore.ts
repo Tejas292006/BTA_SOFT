@@ -40,13 +40,35 @@ export interface ItemOption {
   id: string;
   code: string | null;
   name: string;
+  groupName: string | null;
   category: 'FINISH' | 'YARN' | 'GREY';
   hsnCode: string | null;
+  width: string | null;
+  lumpRate: number;
+  rightCutRate: number;
+  saffariRate: number;
+  thanRate: number;
+  tlRate: number;
+  greyRate: number;
+  weightPerMtr: number | null;
+  wtVariance: number | null;
+  minShrinkPercent: number | null;
+  maxShrinkPercent: number | null;
+  yarnWastePercent: number | null;
+  pick: string | null;
+  millName: string | null;
+  imageData: string | null;
   defaultCut: number | null;
   defaultRate: number;
   defaultRateOn: string;
   gstPercent: number;
   description: string | null;
+}
+
+export interface MillOption {
+  id: string;
+  name: string;
+  city: string | null;
 }
 
 export interface NarrationOption {
@@ -60,30 +82,77 @@ export interface PartyOption {
   id: string;
   code: string | null;
   name: string;
+  chqPrintName: string | null;
+  mergeCompany: string | null;
   city: string | null;
   state: string | null;
   address: string | null;
+  address2: string | null;
+  address3: string | null;
   phone: string | null;
+  mobile1: string | null;
+  mobile2: string | null;
   email: string | null;
   gstin: string | null;
   pan: string | null;
+  aadharNo: string | null;
   creditDays: number;
+  sideDays: number;
+  daysLimit: number;
   defaultTransportId: string | null;
   defaultAgentId: string | null;
+  detailInfo: boolean;
+  contactPerson: string | null;
+  cpMobileNo: string | null;
+  bankName: string | null;
+  bankAcNo: string | null;
+  ifscCode: string | null;
+  commPercent: number;
+  interestPercent: number;
+  postage: number;
+  adhatPercent: number;
+  drLimit: number;
+  remark: string | null;
+  terms1: string | null;
+  terms2: string | null;
+  terms3: string | null;
+  terms4: string | null;
+  mobileApp: boolean;
+  openingBalance: number;
+  openingBalanceType: 'DR' | 'CR';
 }
 
 export interface SupplierOption {
   id: string;
   code: string | null;
   name: string;
+  chqPrintName: string | null;
+  mergeCompany: string | null;
   city: string | null;
   state: string | null;
   address: string | null;
+  address2: string | null;
+  address3: string | null;
   phone: string | null;
+  mobile1: string | null;
+  mobile2: string | null;
   email: string | null;
   gstin: string | null;
   pan: string | null;
+  aadharNo: string | null;
   defaultSuppAgentId: string | null;
+  defaultTransportId: string | null;
+  detailInfo: boolean;
+  contactPerson: string | null;
+  cpMobileNo: string | null;
+  bankName: string | null;
+  bankAcNo: string | null;
+  ifscCode: string | null;
+  commPercent: number;
+  interestPercent: number;
+  sideDays: number;
+  drLimit: number;
+  remark: string | null;
 }
 
 export interface TransportOption {
@@ -98,9 +167,17 @@ export interface BrokerOption {
   id: string;
   name: string;
   role: 'AGENT' | 'SUPP_AGENT' | 'SUB_AGENT' | 'SALESMAN';
+  agentFor: string | null;
+  address: string | null;
+  address2: string | null;
+  address3: string | null;
   commPercent: number;
   city: string | null;
   phone: string | null;
+  mobileNo: string | null;
+  gstin: string | null;
+  pan: string | null;
+  aadharNo: string | null;
 }
 
 export interface WorkspaceDefaults {
@@ -125,6 +202,7 @@ export interface WorkspaceContextData {
   transports: TransportOption[];
   brokers: BrokerOption[];
   items: ItemOption[];
+  mills: MillOption[];
   units: UnitOption[];
   paymentModes: PaymentModeOption[];
   sampleTypes: SampleTypeOption[];
@@ -213,6 +291,7 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       transports: data.transports ?? [],
       brokers: data.brokers ?? [],
       items: data.items ?? [],
+      mills: data.mills ?? [],
       units: data.units ?? [],
       paymentModes: data.paymentModes ?? [],
       sampleTypes: data.sampleTypes ?? [],
@@ -231,6 +310,87 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
   });
 
   return inflightFetch;
+}
+
+export function toPartyOptionFromRecord(record: CreatedMasterRecord): PartyOption {
+  return {
+    id: record.id,
+    code: null,
+    name: record.name,
+    chqPrintName: null,
+    mergeCompany: null,
+    city: record.city,
+    state: null,
+    address: null,
+    address2: null,
+    address3: null,
+    phone: record.phone,
+    mobile1: null,
+    mobile2: null,
+    email: null,
+    gstin: record.gstin,
+    pan: null,
+    aadharNo: null,
+    creditDays: 0,
+    sideDays: 0,
+    daysLimit: 0,
+    defaultTransportId: record.defaultTransportId ?? null,
+    defaultAgentId: record.defaultAgentId ?? null,
+    detailInfo: false,
+    contactPerson: null,
+    cpMobileNo: null,
+    bankName: null,
+    bankAcNo: null,
+    ifscCode: null,
+    commPercent: 0,
+    interestPercent: 0,
+    postage: 0,
+    adhatPercent: 0,
+    drLimit: 0,
+    remark: null,
+    terms1: null,
+    terms2: null,
+    terms3: null,
+    terms4: null,
+    mobileApp: false,
+    openingBalance: 0,
+    openingBalanceType: 'DR',
+  };
+}
+
+export function toSupplierOptionFromRecord(record: CreatedMasterRecord): SupplierOption {
+  return {
+    id: record.id,
+    code: null,
+    name: record.name,
+    chqPrintName: null,
+    mergeCompany: null,
+    city: record.city,
+    state: null,
+    address: null,
+    address2: null,
+    address3: null,
+    phone: record.phone,
+    mobile1: null,
+    mobile2: null,
+    email: null,
+    gstin: record.gstin,
+    pan: null,
+    aadharNo: null,
+    defaultSuppAgentId: record.defaultSuppAgentId ?? null,
+    defaultTransportId: record.defaultTransportId ?? null,
+    detailInfo: false,
+    contactPerson: null,
+    cpMobileNo: null,
+    bankName: null,
+    bankAcNo: null,
+    ifscCode: null,
+    commPercent: 0,
+    interestPercent: 0,
+    sideDays: 0,
+    drLimit: 0,
+    remark: null,
+  };
 }
 
 /**
@@ -262,43 +422,15 @@ export function applyCreatedMasterToCache(
     citiesList: nextCitiesList,
     parties:
       kind === 'party'
-        ? [
-            ...cachedWorkspace.parties,
-            {
-              id: record.id,
-              code: null,
-              name: record.name,
-              city: record.city,
-              state: null,
-              address: null,
-              phone: record.phone,
-              email: null,
-              gstin: record.gstin,
-              pan: null,
-              creditDays: 0,
-              defaultTransportId: null,
-              defaultAgentId: null,
-            },
-          ].sort((a, b) => a.name.localeCompare(b.name))
+        ? [...cachedWorkspace.parties, toPartyOptionFromRecord(record)].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          )
         : cachedWorkspace.parties,
     suppliers:
       kind === 'supplier'
-        ? [
-            ...cachedWorkspace.suppliers,
-            {
-              id: record.id,
-              code: null,
-              name: record.name,
-              city: record.city,
-              state: null,
-              address: null,
-              phone: record.phone,
-              email: null,
-              gstin: record.gstin,
-              pan: null,
-              defaultSuppAgentId: null,
-            },
-          ].sort((a, b) => a.name.localeCompare(b.name))
+        ? [...cachedWorkspace.suppliers, toSupplierOptionFromRecord(record)].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          )
         : cachedWorkspace.suppliers,
   };
 

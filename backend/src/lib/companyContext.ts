@@ -1,4 +1,4 @@
-import { BrokerRole, ItemCategory, SundryCalcBy, SundryCalcOn, SundryDirection } from '@prisma/client';
+import { BalanceType, BrokerRole, ItemCategory, SundryCalcBy, SundryCalcOn, SundryDirection } from '@prisma/client';
 import { prisma } from './prisma.js';
 
 export interface ActiveCompanyContext {
@@ -48,13 +48,35 @@ export interface MasterItemDto {
   id: string;
   code: string | null;
   name: string;
+  groupName: string | null;
   category: ItemCategory;
   hsnCode: string | null;
+  width: string | null;
+  lumpRate: number;
+  rightCutRate: number;
+  saffariRate: number;
+  thanRate: number;
+  tlRate: number;
+  greyRate: number;
+  weightPerMtr: number | null;
+  wtVariance: number | null;
+  minShrinkPercent: number | null;
+  maxShrinkPercent: number | null;
+  yarnWastePercent: number | null;
+  pick: string | null;
+  millName: string | null;
+  imageData: string | null;
   defaultCut: number | null;
   defaultRate: number;
   defaultRateOn: string;
   gstPercent: number;
   description: string | null;
+}
+
+export interface MasterMillDto {
+  id: string;
+  name: string;
+  city: string | null;
 }
 
 export interface MasterNarrationDto {
@@ -68,30 +90,77 @@ export interface MasterPartyDto {
   id: string;
   code: string | null;
   name: string;
+  chqPrintName: string | null;
+  mergeCompany: string | null;
   city: string | null;
   state: string | null;
   address: string | null;
+  address2: string | null;
+  address3: string | null;
   phone: string | null;
+  mobile1: string | null;
+  mobile2: string | null;
   email: string | null;
   gstin: string | null;
   pan: string | null;
+  aadharNo: string | null;
   creditDays: number;
+  sideDays: number;
+  daysLimit: number;
   defaultTransportId: string | null;
   defaultAgentId: string | null;
+  detailInfo: boolean;
+  contactPerson: string | null;
+  cpMobileNo: string | null;
+  bankName: string | null;
+  bankAcNo: string | null;
+  ifscCode: string | null;
+  commPercent: number;
+  interestPercent: number;
+  postage: number;
+  adhatPercent: number;
+  drLimit: number;
+  remark: string | null;
+  terms1: string | null;
+  terms2: string | null;
+  terms3: string | null;
+  terms4: string | null;
+  mobileApp: boolean;
+  openingBalance: number;
+  openingBalanceType: BalanceType;
 }
 
 export interface MasterSupplierDto {
   id: string;
   code: string | null;
   name: string;
+  chqPrintName: string | null;
+  mergeCompany: string | null;
   city: string | null;
   state: string | null;
   address: string | null;
+  address2: string | null;
+  address3: string | null;
   phone: string | null;
+  mobile1: string | null;
+  mobile2: string | null;
   email: string | null;
   gstin: string | null;
   pan: string | null;
+  aadharNo: string | null;
   defaultSuppAgentId: string | null;
+  defaultTransportId: string | null;
+  detailInfo: boolean;
+  contactPerson: string | null;
+  cpMobileNo: string | null;
+  bankName: string | null;
+  bankAcNo: string | null;
+  ifscCode: string | null;
+  commPercent: number;
+  interestPercent: number;
+  sideDays: number;
+  drLimit: number;
+  remark: string | null;
 }
 
 export interface MasterTransportDto {
@@ -106,9 +175,17 @@ export interface MasterBrokerDto {
   id: string;
   name: string;
   role: BrokerRole;
+  agentFor: string | null;
+  address: string | null;
+  address2: string | null;
+  address3: string | null;
   commPercent: number;
   city: string | null;
   phone: string | null;
+  mobileNo: string | null;
+  gstin: string | null;
+  pan: string | null;
+  aadharNo: string | null;
 }
 
 export interface WorkspaceSnapshot {
@@ -124,6 +201,7 @@ export interface WorkspaceSnapshot {
   transports: MasterTransportDto[];
   brokers: MasterBrokerDto[];
   items: MasterItemDto[];
+  mills: MasterMillDto[];
   units: MasterUnitDto[];
   paymentModes: MasterPaymentModeDto[];
   sampleTypes: MasterSampleTypeDto[];
@@ -232,11 +310,12 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       offerAgg,
       invoiceAgg,
       paymentAgg,
-      parties,
-      suppliers,
+      rawParties,
+      rawSuppliers,
       transports,
       rawBrokers,
       rawItems,
+      mills,
       units,
       paymentModes,
       sampleTypes,
@@ -263,16 +342,44 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           code: true,
           name: true,
+          chqPrintName: true,
+          mergeCompany: true,
           city: true,
           state: true,
           address: true,
+          address2: true,
+          address3: true,
           phone: true,
+          mobile1: true,
+          mobile2: true,
           email: true,
           gstin: true,
           pan: true,
+          aadharNo: true,
           creditDays: true,
+          sideDays: true,
+          daysLimit: true,
           defaultTransportId: true,
           defaultAgentId: true,
+          detailInfo: true,
+          contactPerson: true,
+          cpMobileNo: true,
+          bankName: true,
+          bankAcNo: true,
+          ifscCode: true,
+          commPercent: true,
+          interestPercent: true,
+          postage: true,
+          adhatPercent: true,
+          drLimit: true,
+          remark: true,
+          terms1: true,
+          terms2: true,
+          terms3: true,
+          terms4: true,
+          mobileApp: true,
+          openingBalance: true,
+          openingBalanceType: true,
         },
       }),
       prisma.supplier.findMany({
@@ -282,14 +389,33 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           code: true,
           name: true,
+          chqPrintName: true,
+          mergeCompany: true,
           city: true,
           state: true,
           address: true,
+          address2: true,
+          address3: true,
           phone: true,
+          mobile1: true,
+          mobile2: true,
           email: true,
           gstin: true,
           pan: true,
+          aadharNo: true,
           defaultSuppAgentId: true,
+          defaultTransportId: true,
+          detailInfo: true,
+          contactPerson: true,
+          cpMobileNo: true,
+          bankName: true,
+          bankAcNo: true,
+          ifscCode: true,
+          commPercent: true,
+          interestPercent: true,
+          sideDays: true,
+          drLimit: true,
+          remark: true,
         },
       }),
       prisma.transport.findMany({
@@ -310,9 +436,17 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           name: true,
           role: true,
+          agentFor: true,
+          address: true,
+          address2: true,
+          address3: true,
           commPercent: true,
           city: true,
           phone: true,
+          mobileNo: true,
+          gstin: true,
+          pan: true,
+          aadharNo: true,
         },
       }),
       prisma.item.findMany({
@@ -322,14 +456,35 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           id: true,
           code: true,
           name: true,
+          groupName: true,
           category: true,
           hsnCode: true,
+          width: true,
+          lumpRate: true,
+          rightCutRate: true,
+          saffariRate: true,
+          thanRate: true,
+          tlRate: true,
+          greyRate: true,
+          weightPerMtr: true,
+          wtVariance: true,
+          minShrinkPercent: true,
+          maxShrinkPercent: true,
+          yarnWastePercent: true,
+          pick: true,
+          millName: true,
+          imageData: true,
           defaultCut: true,
           defaultRate: true,
           defaultRateOn: true,
           gstPercent: true,
           description: true,
         },
+      }),
+      prisma.millWeaver.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, city: true },
       }),
       prisma.unitMaster.findMany({
         where: { companyId: ctx.companyId, isActive: true },
@@ -394,6 +549,23 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       }),
     ]);
 
+    const parties: MasterPartyDto[] = rawParties.map((p) => ({
+      ...p,
+      commPercent: Number(p.commPercent),
+      interestPercent: Number(p.interestPercent),
+      postage: Number(p.postage),
+      adhatPercent: Number(p.adhatPercent),
+      drLimit: Number(p.drLimit),
+      openingBalance: Number(p.openingBalance),
+    }));
+
+    const suppliers: MasterSupplierDto[] = rawSuppliers.map((s) => ({
+      ...s,
+      commPercent: Number(s.commPercent),
+      interestPercent: Number(s.interestPercent),
+      drLimit: Number(s.drLimit),
+    }));
+
     const brokers: MasterBrokerDto[] = rawBrokers.map((b) => ({
       ...b,
       commPercent: Number(b.commPercent),
@@ -401,6 +573,17 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
 
     const items: MasterItemDto[] = rawItems.map((it) => ({
       ...it,
+      lumpRate: Number(it.lumpRate),
+      rightCutRate: Number(it.rightCutRate),
+      saffariRate: Number(it.saffariRate),
+      thanRate: Number(it.thanRate),
+      tlRate: Number(it.tlRate),
+      greyRate: Number(it.greyRate),
+      weightPerMtr: it.weightPerMtr !== null ? Number(it.weightPerMtr) : null,
+      wtVariance: it.wtVariance !== null ? Number(it.wtVariance) : null,
+      minShrinkPercent: it.minShrinkPercent !== null ? Number(it.minShrinkPercent) : null,
+      maxShrinkPercent: it.maxShrinkPercent !== null ? Number(it.maxShrinkPercent) : null,
+      yarnWastePercent: it.yarnWastePercent !== null ? Number(it.yarnWastePercent) : null,
       defaultCut: it.defaultCut !== null ? Number(it.defaultCut) : null,
       defaultRate: Number(it.defaultRate),
       gstPercent: Number(it.gstPercent),
@@ -438,6 +621,7 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       transports,
       brokers,
       items,
+      mills,
       units,
       paymentModes,
       sampleTypes,

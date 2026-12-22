@@ -86,7 +86,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
 
   if (!partySelected || !supplierSelected) {
     return (
-      <Card>
+      <Card className="shrink-0">
         <CardHeader
           title="Finish Offer Orders"
           subtitle="Select both Party Name and Supplier Name to load pending Finish Offer orders"
@@ -107,7 +107,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   };
 
   return (
-    <Card>
+    <Card className="flex flex-col min-h-0 max-h-[42%]">
       <CardHeader
         title="Finish Offer Orders"
         subtitle="Select pending orders to bill (partial qty keeps remaining balance; Force Complete closes the order)"
@@ -142,16 +142,16 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       />
 
       {loading ? (
-        <div className="px-5 py-6 text-xs text-slate-500">Loading Finish Offer orders...</div>
+        <div className="px-4 py-3 text-xs text-slate-500">Loading Finish Offer orders...</div>
       ) : pendingItems.length === 0 && (!showCompleted || completedItems.length === 0) ? (
-        <div className="px-5 py-6 text-xs text-slate-500 flex items-center justify-between">
+        <div className="px-4 py-3 text-xs text-slate-500 flex items-center justify-between">
           <span>No pending Finish Offer orders found for this Party and Supplier.</span>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50/90 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 <th className="w-10 px-3 py-2 text-center">Sel</th>
                 <th className="px-3 py-2">Offer #</th>
                 <th className="px-3 py-2">Item / Cut / Shade</th>

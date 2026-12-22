@@ -2,6 +2,10 @@ export type ScreenId =
   | 'dashboard'
   | 'finish-offer'
   | 'finish-sales-invoice'
+  | 'party-master'
+  | 'supplier-master'
+  | 'agent-master'
+  | 'item-master'
   | 'masters'
   | 'payment-advise'
   | 'goods-return-advise';
@@ -56,7 +60,31 @@ export const SCREEN_META: Record<
     title: 'Master Registers',
     subtitle: 'Manage interconnected database masters for orders, billing, units & parties',
     icon: 'database',
-    badge: 'Ctrl+A / B / D',
+    badge: 'Masters',
+  },
+  'party-master': {
+    title: 'Party Master',
+    subtitle: 'Manage party accounts, bank details, limits, terms & defaults',
+    icon: 'person',
+    badge: 'Ctrl+A',
+  },
+  'supplier-master': {
+    title: 'Supplier Master',
+    subtitle: 'Manage supplier / mill accounts, agents, transport & bank details',
+    icon: 'badge',
+    badge: 'Ctrl+B',
+  },
+  'agent-master': {
+    title: 'Agent Master',
+    subtitle: 'Manage agents, sub-agents, mill agents, commission & tax details',
+    icon: 'handshake',
+    badge: 'Agent',
+  },
+  'item-master': {
+    title: 'Item Master',
+    subtitle: 'Manage fabric qualities, rate slabs, shrink/weight specs & images',
+    icon: 'inventory_2',
+    badge: 'Ctrl+D',
   },
   'payment-advise': {
     title: 'Payment Advise',
@@ -130,13 +158,13 @@ export const PRIMARY_NAV_ITEMS: NavEntryItem[] = [
 ];
 
 export const MASTER_NAV_ITEMS: NavEntryItem[] = [
-  { id: 'party-master', label: 'Party Master', icon: 'person', shortcut: 'Ctrl+A', category: 'Masters', targetScreen: 'masters', masterTab: 'party' },
-  { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters', targetScreen: 'masters', masterTab: 'supplier' },
-  { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters', targetScreen: 'masters', masterTab: 'item' },
+  { id: 'party-master', label: 'Party Master', icon: 'person', shortcut: 'Ctrl+A', category: 'Masters', targetScreen: 'party-master' },
+  { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters', targetScreen: 'supplier-master' },
+  { id: 'agent-master', label: 'Agent Master', icon: 'handshake', category: 'Masters', targetScreen: 'agent-master' },
+  { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters', targetScreen: 'item-master' },
   { id: 'city-master', label: 'City / Despatch Master', icon: 'location_city', category: 'Masters', targetScreen: 'masters', masterTab: 'city' },
   { id: 'unit-master', label: 'Unit Master (cm, m, mtr)', icon: 'straighten', category: 'Masters', targetScreen: 'masters', masterTab: 'unit' },
   { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters', targetScreen: 'masters', masterTab: 'transport' },
-  { id: 'broker-master', label: 'Broker / Agent Master', icon: 'handshake', category: 'Masters', targetScreen: 'masters', masterTab: 'broker' },
   { id: 'payment-mode-master', label: 'Payment Mode Master', icon: 'credit_card', category: 'Masters', targetScreen: 'masters', masterTab: 'payment-mode' },
   { id: 'sample-type-master', label: 'Sample Type Master', icon: 'style', category: 'Masters', targetScreen: 'masters', masterTab: 'sample-type' },
   { id: 'sundry-master', label: 'Sundry Charge Master', icon: 'tune', category: 'Masters', targetScreen: 'masters', masterTab: 'sundry' },

@@ -17,6 +17,8 @@ import {
   SampleTypeOption,
   SundryMasterOption,
   SupplierOption,
+  toPartyOptionFromRecord,
+  toSupplierOptionFromRecord,
   TransportOption,
   UnitOption,
   updateCachedEntryNumbers,
@@ -540,44 +542,24 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     }
 
     if (kind === 'party') {
-      const newParty: PartyOption = {
-        id: record.id,
-        code: null,
-        name: record.name,
-        city: record.city,
-        state: null,
-        address: null,
-        phone: record.phone,
-        email: null,
-        gstin: record.gstin,
-        pan: null,
-        creditDays: 0,
-        defaultTransportId: null,
-        defaultAgentId: null,
-      };
+      const newParty = toPartyOptionFromRecord(record);
       setParties((prev) => [...prev, newParty].sort((a, b) => a.name.localeCompare(b.name)));
       setForm((prev) => ({
         ...prev,
         partyId: record.id,
         despatch: cityUpper ?? prev.despatch,
+        transportId: record.defaultTransportId ?? prev.transportId,
+        agentId: record.defaultAgentId ?? prev.agentId,
       }));
       onStatusToast(`Party "${record.name}" created and selected.`);
     } else {
-      const newSupplier: SupplierOption = {
-        id: record.id,
-        code: null,
-        name: record.name,
-        city: record.city,
-        state: null,
-        address: null,
-        phone: record.phone,
-        email: null,
-        gstin: record.gstin,
-        pan: null,
-        defaultSuppAgentId: null,
-      };
+      const newSupplier = toSupplierOptionFromRecord(record);
       setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({ ...prev, supplierId: record.id }));
+      setForm((prev) => ({
+        ...prev,
+        supplierId: record.id,
+        suppAgentId: record.defaultSuppAgentId ?? prev.suppAgentId,
+      }));
       onStatusToast(`Supplier "${record.name}" created and selected.`);
     }
   };
@@ -1076,9 +1058,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-9 w-9 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
-      <span className="material-symbols-rounded text-[18px]" aria-hidden="true">
+      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
       </span>
     </button>
@@ -1088,9 +1070,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     parties.find((p) => p.id === form.partyId)?.name ?? 'New Invoice';
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="h-full flex flex-col gap-2 min-h-0">
       {errorMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -1103,13 +1085,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       )}
 
       {/* 3-Card Header */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <Card>
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
+        <Card className="xl:col-span-4">
           <CardHeader
             title="Party & Supplier"
             icon="storefront"
             action={
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {isLoadingContext && <Badge tone="neutral">Syncing...</Badge>}
                 <Badge tone={editingInvoiceId ? 'brand' : 'amber'}>
                   {editingInvoiceId ? `Editing #${form.entryNo}` : `Entry #${form.entryNo}`}
@@ -1117,7 +1099,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             }
           />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="inv-entry"
               label="Entry No."
@@ -1170,6 +1152,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('agentId')}
               optionItems={agentSelectOptions}
               emptyOptionLabel="Select Agent..."
+              className="col-span-2"
             />
             <FormField
               id="inv-supp-agent"
@@ -1178,13 +1161,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('suppAgentId')}
               optionItems={suppAgentSelectOptions}
               emptyOptionLabel="Select Supp Agent..."
+              className="col-span-2"
             />
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Transport & Dispatch" icon="local_shipping" />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="inv-despatch"
               label="Despatch"
@@ -1192,6 +1176,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('despatch')}
               options={citySelectOptions}
               emptyOptionLabel="Select City..."
+              className="col-span-2"
             />
             <FormField
               id="inv-bales"
@@ -1199,6 +1184,12 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.totalBales}
               onChange={updateField('totalBales')}
               tabular
+            />
+            <FormField
+              id="inv-lr-no"
+              label="L.R. No."
+              value={form.lrNo}
+              onChange={updateField('lrNo')}
             />
             <FormField
               id="inv-transport"
@@ -1210,32 +1201,27 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               className="col-span-2"
             />
             <FormField
-              id="inv-lr-no"
-              label="L.R. No."
-              value={form.lrNo}
-              onChange={updateField('lrNo')}
-            />
-            <FormField
               id="inv-lr-date"
               label="L.R. Date"
               type="date"
               value={form.lrDate}
               onChange={updateField('lrDate')}
               tabular
+              className="col-span-2"
             />
             <FormField
               id="inv-lr-thru"
               label="L.R. Through"
               value={form.lrThrough}
               onChange={updateField('lrThrough')}
-              className="col-span-2"
+              className="col-span-4"
             />
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Payment & Salesman" icon="payments" />
-          <div className="p-4 grid grid-cols-2 gap-3">
+          <div className="p-2.5 grid grid-cols-4 gap-1.5">
             <FormField
               id="inv-pymt-mode"
               label="Payment Mode"
@@ -1243,6 +1229,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('pymtMode')}
               optionItems={paymentModeSelectOptions}
               emptyOptionLabel="Select Mode..."
+              className="col-span-2"
             />
             <FormField
               id="inv-side-days"
@@ -1266,6 +1253,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('sampleType')}
               optionItems={sampleTypeSelectOptions}
               emptyOptionLabel="Select Sample..."
+              className="col-span-2"
             />
             <FormField
               id="inv-sub-agent"
@@ -1288,142 +1276,147 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="col-span-2"
+              className="col-span-4"
             />
           </div>
         </Card>
       </div>
 
-      {/* Pending Finish Offer Orders for Selected Party + Supplier */}
-      <PendingOffersCard
-        partySelected={Boolean(form.partyId)}
-        supplierSelected={Boolean(form.supplierId)}
-        loading={isLoadingPendingOffers}
-        pendingItems={pendingOfferItems}
-        completedItems={completedOfferItems}
-        invoiceRows={items}
-        onAddOfferItem={handleAddOfferItem}
-        onRemoveOfferItem={handleRemoveOfferItem}
-        onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
-        onForceCompleteDirectly={handleForceCompleteDirectly}
-        onAddAllPending={handleAddAllPendingOffers}
-      />
-
-      {/* Main Invoice Items Table */}
-      <Card>
-        <CardHeader
-          title="Invoice Line Items"
-          subtitle="Items & Units loaded from database masters; amounts auto-calculate"
-          icon="inventory"
-          action={
-            <div className="flex items-center gap-3">
-              <div className="hidden md:flex items-center gap-4 text-xs">
-                <span className="text-slate-500">
-                  Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Meters: <strong className="font-mono text-slate-900">{totals.meters}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
-                </span>
-              </div>
-              <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
-                Add Item
-              </Button>
-            </div>
-          }
-        />
-        <DataTable
-          columns={itemColumns}
-          rows={items}
-          selectedRowId={selectedItemId}
-          onSelectRow={setSelectedItemId}
-          onCellChange={handleItemChange}
-          onDeleteRow={deleteItemRow}
-        />
-      </Card>
-
-      {/* Sundry Charges + Net Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-8">
-          <CardHeader
-            title="Sundry Charges & Discounts"
-            subtitle="Sundry types strictly loaded from Sundry Master"
-            icon="tune"
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                icon="add"
-                onClick={() => {
-                  const nextId = `sun-${Date.now()}`;
-                  setSundryRows((prev) => [
-                    ...prev,
-                    {
-                      id: nextId,
-                      sno: String(prev.length + 1),
-                      sundryName: '',
-                      addLess: 'ADD',
-                      calcBy: 'AMOUNT',
-                      calcOn: 'Manual',
-                      rateAmt: '0.00',
-                      amount: '0.00',
-                    },
-                  ]);
-                  setSelectedSundryId(nextId);
-                }}
-              >
-                Add Sundry
-              </Button>
-            }
+      {/* Main Split: Left (Pending Offers + Invoice Items), Right (Sundries + Bill Summary) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
+        <div className="xl:col-span-8 flex flex-col gap-2 min-h-0">
+          {/* Pending Finish Offer Orders for Selected Party + Supplier */}
+          <PendingOffersCard
+            partySelected={Boolean(form.partyId)}
+            supplierSelected={Boolean(form.supplierId)}
+            loading={isLoadingPendingOffers}
+            pendingItems={pendingOfferItems}
+            completedItems={completedOfferItems}
+            invoiceRows={items}
+            onAddOfferItem={handleAddOfferItem}
+            onRemoveOfferItem={handleRemoveOfferItem}
+            onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
+            onForceCompleteDirectly={handleForceCompleteDirectly}
+            onAddAllPending={handleAddAllPendingOffers}
           />
-          <DataTable
-            columns={sundryColumns}
-            rows={sundryRows}
-            selectedRowId={selectedSundryId}
-            onSelectRow={setSelectedSundryId}
-            onCellChange={handleSundryChange}
-            onDeleteRow={(rowId) => {
-              if (sundryRows.length <= 1) return;
-              const remaining = sundryRows
-                .filter((r) => r.id !== rowId)
-                .map((r, i) => ({ ...r, sno: String(i + 1) }));
-              setSundryRows(remaining);
-              setSelectedSundryId(remaining[0].id);
-            }}
-          />
-        </Card>
 
-        <Card className="lg:col-span-4 flex flex-col justify-between">
-          <CardHeader title="Bill Summary" icon="calculate" />
-          <div className="p-4 sm:p-5 space-y-3.5">
-            <div className="grid grid-cols-2 gap-3">
-              <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
-              <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
-            </div>
+          {/* Main Invoice Items Table */}
+          <Card className="flex-1 min-h-0 flex flex-col">
+            <CardHeader
+              title="Invoice Line Items"
+              subtitle="Items & Units loaded from database masters; amounts auto-calculate"
+              icon="inventory"
+              action={
+                <div className="flex items-center gap-3">
+                  <div className="hidden md:flex items-center gap-4 text-xs">
+                    <span className="text-slate-500">
+                      Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
+                    </span>
+                    <span className="text-slate-500">
+                      Meters: <strong className="font-mono text-slate-900">{totals.meters}</strong>
+                    </span>
+                    <span className="text-slate-500">
+                      Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
+                    </span>
+                  </div>
+                  <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
+                    Add Item
+                  </Button>
+                </div>
+              }
+            />
+            <DataTable
+              columns={itemColumns}
+              rows={items}
+              selectedRowId={selectedItemId}
+              onSelectRow={setSelectedItemId}
+              onCellChange={handleItemChange}
+              onDeleteRow={deleteItemRow}
+            />
+          </Card>
+        </div>
 
-            <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Gross Amount</span>
-                <span className="font-mono font-medium text-slate-900">₹{totals.gross}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Sundry Add / Less</span>
-                <span className="font-mono font-medium text-slate-900">₹{totals.sundryDelta}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Round Off (+/-)</span>
-                <span className="font-mono font-medium text-slate-900">₹{totals.roundOff}</span>
-              </div>
-            </div>
+        {/* Sundry Charges + Net Summary */}
+        <div className="xl:col-span-4 flex flex-col gap-2 min-h-0">
+          <Card className="flex-1 min-h-0 flex flex-col">
+            <CardHeader
+              title="Sundry Charges & Discounts"
+              subtitle="Loaded from Sundry Master"
+              icon="tune"
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="add"
+                  onClick={() => {
+                    const nextId = `sun-${Date.now()}`;
+                    setSundryRows((prev) => [
+                      ...prev,
+                      {
+                        id: nextId,
+                        sno: String(prev.length + 1),
+                        sundryName: '',
+                        addLess: 'ADD',
+                        calcBy: 'AMOUNT',
+                        calcOn: 'Manual',
+                        rateAmt: '0.00',
+                        amount: '0.00',
+                      },
+                    ]);
+                    setSelectedSundryId(nextId);
+                  }}
+                >
+                  Add Sundry
+                </Button>
+              }
+            />
+            <DataTable
+              columns={sundryColumns}
+              rows={sundryRows}
+              selectedRowId={selectedSundryId}
+              onSelectRow={setSelectedSundryId}
+              onCellChange={handleSundryChange}
+              onDeleteRow={(rowId) => {
+                if (sundryRows.length <= 1) return;
+                const remaining = sundryRows
+                  .filter((r) => r.id !== rowId)
+                  .map((r, i) => ({ ...r, sno: String(i + 1) }));
+                setSundryRows(remaining);
+                setSelectedSundryId(remaining[0].id);
+              }}
+            />
+          </Card>
 
-            <div className="rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 flex items-center justify-between">
-              <span className="font-display text-sm font-bold text-brand-900">Net Amount</span>
-              <span className="font-mono text-lg font-bold text-brand-700">₹{totals.net}</span>
+          <Card className="shrink-0">
+            <CardHeader title="Bill Summary" icon="calculate" />
+            <div className="p-2.5 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
+                <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
+              </div>
+
+              <div className="pt-1.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px]">
+                <div>
+                  <div className="text-slate-500">Gross</div>
+                  <div className="font-mono font-semibold text-slate-900">₹{totals.gross}</div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Sundry +/-</div>
+                  <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Round Off</div>
+                  <div className="font-mono font-semibold text-slate-900">₹{totals.roundOff}</div>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex items-center justify-between">
+                <span className="font-display text-xs font-bold text-brand-900">Net Amount</span>
+                <span className="font-mono text-base font-bold text-brand-700">₹{totals.net}</span>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
       </div>
 
       <WorkspaceActionBar

@@ -22,7 +22,7 @@ export const WorkspaceActionBar: React.FC<WorkspaceActionBarProps> = ({
   onAction,
 }) => {
   return (
-    <div className="sticky bottom-3 z-20 mt-4 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-elevated px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div className="shrink-0 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-elevated px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 pr-2 border-r border-slate-200">
           <span className="w-2 h-2 rounded-full bg-emerald-500" />

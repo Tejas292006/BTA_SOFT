@@ -15,6 +15,8 @@ import {
   NarrationOption,
   PartyOption,
   SupplierOption,
+  toPartyOptionFromRecord,
+  toSupplierOptionFromRecord,
   TransportOption,
   UnitOption,
   updateCachedEntryNumbers,
@@ -377,44 +379,24 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     }
 
     if (kind === 'party') {
-      const newParty: PartyOption = {
-        id: record.id,
-        code: null,
-        name: record.name,
-        city: record.city,
-        state: null,
-        address: null,
-        phone: record.phone,
-        email: null,
-        gstin: record.gstin,
-        pan: null,
-        creditDays: 0,
-        defaultTransportId: null,
-        defaultAgentId: null,
-      };
+      const newParty = toPartyOptionFromRecord(record);
       setParties((prev) => [...prev, newParty].sort((a, b) => a.name.localeCompare(b.name)));
       setForm((prev) => ({
         ...prev,
         partyId: record.id,
         despatch: cityUpper ?? prev.despatch,
+        transportId: record.defaultTransportId ?? prev.transportId,
+        agentId: record.defaultAgentId ?? prev.agentId,
       }));
       onStatusToast(`Party "${record.name}" created and selected.`);
     } else {
-      const newSupplier: SupplierOption = {
-        id: record.id,
-        code: null,
-        name: record.name,
-        city: record.city,
-        state: null,
-        address: null,
-        phone: record.phone,
-        email: null,
-        gstin: record.gstin,
-        pan: null,
-        defaultSuppAgentId: null,
-      };
+      const newSupplier = toSupplierOptionFromRecord(record);
       setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({ ...prev, supplierId: record.id }));
+      setForm((prev) => ({
+        ...prev,
+        supplierId: record.id,
+        suppAgentId: record.defaultSuppAgentId ?? prev.suppAgentId,
+      }));
       onStatusToast(`Supplier "${record.name}" created and selected.`);
     }
   };
@@ -644,18 +626,18 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-9 w-9 rounded-lg border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
-      <span className="material-symbols-rounded text-[18px]" aria-hidden="true">
+      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
       </span>
     </button>
   );
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="h-full flex flex-col gap-2.5 min-h-0">
       {errorMessage && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -668,7 +650,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       )}
 
       {/* Header Forms */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-2 gap-2.5">
         <Card>
           <CardHeader
             title="Offer & Party Details"
@@ -687,7 +669,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               </div>
             }
           />
-          <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
             <FormField
               id="entry-no"
               label="Entry No."
@@ -759,7 +741,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             subtitle="Transport route, broker & shade instructions"
             icon="local_shipping"
           />
-          <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
             <FormField
               id="transport"
               label="Transport"
@@ -823,7 +805,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       </div>
 
       {/* Item Entry Table */}
-      <Card>
+      <Card className="flex-1 min-h-0 flex flex-col">
         <CardHeader
           title="Offer Line Items"
           subtitle="Items and Units strictly loaded from Item Master & Unit Master"
@@ -855,13 +837,13 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       </Card>
 
       {/* Terms & Conditions */}
-      <Card>
+      <Card className="shrink-0">
         <CardHeader
           title="Terms & Conditions"
           subtitle="Select saved remarks from Terms & Narration Master"
           icon="gavel"
         />
-        <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
           {terms.map((term, idx) => {
             const opts =
               term && !narrationSelectOptions.some((o) => o.value === term)

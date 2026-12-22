@@ -192,16 +192,42 @@ model Party {
   companyId          String
   code               String?
   name               String
+  chqPrintName       String?
+  mergeCompany       String?
   city               String?
   address            String?
+  address2           String?
+  address3           String?
   state              String?
   gstin              String?
   pan                String?
+  aadharNo           String?
   phone              String?
+  mobile1            String?
+  mobile2            String?
   email              String?
   creditDays         Int         @default(0)
+  sideDays           Int         @default(0)
+  daysLimit          Int         @default(0)
   defaultTransportId String?
   defaultAgentId     String?
+  detailInfo         Boolean     @default(false)
+  contactPerson      String?
+  cpMobileNo         String?
+  bankName           String?
+  bankAcNo           String?
+  ifscCode           String?
+  commPercent        Decimal     @default(0) @db.Decimal(5, 2)
+  interestPercent    Decimal     @default(0) @db.Decimal(5, 2)
+  postage            Decimal     @default(0) @db.Decimal(10, 2)
+  adhatPercent       Decimal     @default(0) @db.Decimal(5, 2)
+  drLimit            Decimal     @default(0) @db.Decimal(14, 2)
+  remark             String?
+  terms1             String?
+  terms2             String?
+  terms3             String?
+  terms4             String?
+  mobileApp          Boolean     @default(false)
   openingBalance     Decimal     @default(0) @db.Decimal(14, 2)
   openingBalanceType BalanceType @default(DR)
   isActive           Boolean     @default(true)
@@ -228,22 +254,42 @@ model Supplier {
   companyId           String
   code                String?
   name                String
+  chqPrintName        String?
+  mergeCompany        String?
   city                String?
   address             String?
+  address2            String?
+  address3            String?
   state               String?
   gstin               String?
   pan                 String?
+  aadharNo            String?
   phone               String?
+  mobile1             String?
+  mobile2             String?
   email               String?
   defaultSuppAgentId  String?
+  defaultTransportId  String?
+  detailInfo          Boolean     @default(false)
+  contactPerson       String?
+  cpMobileNo          String?
+  bankName            String?
+  bankAcNo            String?
+  ifscCode            String?
+  commPercent         Decimal     @default(0) @db.Decimal(5, 2)
+  interestPercent     Decimal     @default(0) @db.Decimal(5, 2)
+  sideDays            Int         @default(0)
+  drLimit             Decimal     @default(0) @db.Decimal(14, 2)
+  remark              String?
   openingBalance      Decimal     @default(0) @db.Decimal(14, 2)
   openingBalanceType  BalanceType @default(CR)
   isActive            Boolean     @default(true)
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
-  company          Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  defaultSuppAgent Broker? @relation("SupplierDefaultAgent", fields: [defaultSuppAgentId], references: [id], onDelete: SetNull)
+  company          Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  defaultSuppAgent Broker?    @relation("SupplierDefaultAgent", fields: [defaultSuppAgentId], references: [id], onDelete: SetNull)
+  defaultTransport Transport? @relation("SupplierDefaultTransport", fields: [defaultTransportId], references: [id], onDelete: SetNull)
 
   finishOffers        FinishOffer[]
   finishSalesInvoices FinishSalesInvoice[]
@@ -257,20 +303,36 @@ model Supplier {
 }
 
 model Item {
-  id            String       @id @default(cuid())
-  companyId     String
-  code          String?
-  name          String
-  category      ItemCategory @default(FINISH)
-  hsnCode       String?
-  defaultCut    Decimal?     @db.Decimal(10, 2)
-  defaultRate   Decimal      @default(0) @db.Decimal(14, 4)
-  defaultRateOn String       @default("MTR")
-  gstPercent    Decimal      @default(5) @db.Decimal(5, 2)
-  description   String?
-  isActive      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id               String       @id @default(cuid())
+  companyId        String
+  code             String?
+  name             String
+  groupName        String?
+  category         ItemCategory @default(FINISH)
+  hsnCode          String?
+  width            String?
+  lumpRate         Decimal      @default(0) @db.Decimal(14, 4)
+  rightCutRate     Decimal      @default(0) @db.Decimal(14, 4)
+  saffariRate      Decimal      @default(0) @db.Decimal(14, 4)
+  thanRate         Decimal      @default(0) @db.Decimal(14, 4)
+  tlRate           Decimal      @default(0) @db.Decimal(14, 4)
+  greyRate         Decimal      @default(0) @db.Decimal(14, 4)
+  weightPerMtr     Decimal?     @db.Decimal(10, 4)
+  wtVariance       Decimal?     @db.Decimal(10, 4)
+  minShrinkPercent Decimal?     @db.Decimal(5, 2)
+  maxShrinkPercent Decimal?     @db.Decimal(5, 2)
+  yarnWastePercent Decimal?     @db.Decimal(5, 2)
+  pick             String?
+  millName         String?
+  imageData        String?
+  defaultCut       Decimal?     @db.Decimal(10, 2)
+  defaultRate      Decimal      @default(0) @db.Decimal(14, 4)
+  defaultRateOn    String       @default("MTR")
+  gstPercent       Decimal      @default(5) @db.Decimal(5, 2)
+  description      String?
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
@@ -296,6 +358,7 @@ model Transport {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   defaultParties      Party[]              @relation("PartyDefaultTransport")
+  defaultSuppliers    Supplier[]           @relation("SupplierDefaultTransport")
   finishOffers        FinishOffer[]
   finishSalesInvoices FinishSalesInvoice[]
   goodsReturnAdvises  GoodsReturnAdvise[]
@@ -308,8 +371,16 @@ model Broker {
   companyId   String
   name        String
   role        BrokerRole @default(AGENT)
+  agentFor    String?
+  address     String?
+  address2    String?
+  address3    String?
   commPercent Decimal    @default(0) @db.Decimal(5, 2)
   phone       String?
+  mobileNo    String?
+  gstin       String?
+  pan         String?
+  aadharNo    String?
   city        String?
   isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
