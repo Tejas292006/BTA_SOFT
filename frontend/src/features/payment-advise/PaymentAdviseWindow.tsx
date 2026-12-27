@@ -986,7 +986,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-[34px] w-[34px] rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -995,9 +995,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="h-full flex flex-col gap-1.5 min-h-0">
       {errorMessage && (
-        <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -1010,8 +1010,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       )}
 
       {/* 3-Card Header */}
-      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <Card>
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+        <Card className="xl:col-span-4">
           <CardHeader
             title="Party & Advise Info"
             icon="account_balance_wallet"
@@ -1024,7 +1024,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             }
           />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="pa-entry"
               label="Entry No."
@@ -1067,7 +1067,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="pa-supp"
@@ -1079,14 +1079,14 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Instrument & Bank Details" icon="account_balance" />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="pa-net"
               label="Total Settled Amt"
@@ -1124,28 +1124,28 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               label="Bank / Branch"
               value={form.bankBranch}
               onChange={updateField('bankBranch')}
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="pa-remark"
               label="Narr / Remark"
               value={form.narrRemark}
               onChange={updateField('narrRemark')}
-              className="sm:col-span-2"
+              className="col-span-2"
             />
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Commission & Ledger Posting" icon="settings_suggest" />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="pa-calc-in"
               label="Calculation In"
               value={form.calcIn}
               onChange={updateField('calcIn')}
               options={['NET AMT', 'GROSS AMT']}
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="pa-comm-pct"
@@ -1168,6 +1168,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.postAccount}
               onChange={updateField('postAccount')}
               options={['SUPPLIER', 'PARTY']}
+              className="col-span-2"
             />
             <FormField
               id="pa-post-ldg"
@@ -1175,6 +1176,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.postLedger}
               onChange={updateField('postLedger')}
               options={['NO', 'YES']}
+              className="col-span-2"
             />
           </div>
         </Card>

@@ -128,7 +128,7 @@ export function DataTable<T extends { id: string }>({
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-8 rounded border border-slate-200/70 bg-white px-2 text-[13px] text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white px-1.5 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />

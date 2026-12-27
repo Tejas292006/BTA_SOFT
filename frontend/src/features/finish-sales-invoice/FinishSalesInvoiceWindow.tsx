@@ -1205,7 +1205,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-[34px] w-[34px] rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -1217,9 +1217,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     parties.find((p) => p.id === form.partyId)?.name ?? 'New Invoice';
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="h-full flex flex-col gap-1.5 min-h-0">
       {errorMessage && (
-        <div className="shrink-0 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
           <span>{errorMessage}</span>
           <button
             type="button"
@@ -1232,8 +1232,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       )}
 
       {/* 3-Card Header */}
-      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <Card>
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+        <Card className="xl:col-span-4">
           <CardHeader
             title="Party & Supplier"
             icon="storefront"
@@ -1246,7 +1246,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             }
           />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="inv-entry"
               label="Entry No."
@@ -1270,7 +1270,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
               tabular
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-party"
@@ -1282,7 +1282,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-supp"
@@ -1294,7 +1294,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-supp-agent"
@@ -1305,14 +1305,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Supp Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
               hintTitle="Press F2 to open Agent Master"
-              className="sm:col-span-2"
+              className="col-span-2 sm:col-span-4"
             />
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Transport & Dispatch" icon="local_shipping" />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="inv-despatch"
               label="Despatch (F2)"
@@ -1322,7 +1322,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select City..."
               onKeyDown={openF2OnKey('city')}
               hintTitle="Press F2 to open City Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-transport"
@@ -1333,7 +1333,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Transport..."
               onKeyDown={openF2OnKey('transport')}
               hintTitle="Press F2 to open Transport Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-bales"
@@ -1365,9 +1365,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           </div>
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-4">
           <CardHeader title="Payment & Salesman" icon="payments" />
-          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <FormField
               id="inv-pymt-mode"
               label="Payment Mode (F2)"
@@ -1377,7 +1377,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Mode..."
               onKeyDown={openF2OnKey('paymentMode')}
               hintTitle="Press F2 to open Payment Mode Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-side-days"
@@ -1403,7 +1403,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Sample..."
               onKeyDown={openF2OnKey('sampleType')}
               hintTitle="Press F2 to open Sample Type Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-sub-agent"
@@ -1414,14 +1414,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Sub Agent..."
               onKeyDown={openF2OnKey('subAgent')}
               hintTitle="Press F2 to open Agent Master"
-              className="sm:col-span-2"
+              className="col-span-2"
             />
             <FormField
               id="inv-remarks"
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="sm:col-span-2"
+              className="col-span-2 sm:col-span-4"
             />
           </div>
         </Card>
@@ -1442,105 +1442,102 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         onAddAllPending={handleAddAllPendingOffers}
       />
 
-      {/* Main Split: Left (Invoice Items), Right (Sundries + Bill Summary) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-        <div className="xl:col-span-8 flex flex-col gap-2 min-h-0">
-          {/* Main Invoice Items Table */}
-          <Card className="min-h-[280px] flex flex-col">
-            <CardHeader
-              title="Invoice Line Items"
-              subtitle="Items & Units loaded from database masters; amounts auto-calculate"
-              icon="inventory"
-              action={
-                <div className="flex items-center gap-3">
-                  <div className="hidden md:flex items-center gap-4 text-xs">
-                    <span className="text-slate-500">
-                      Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
-                    </span>
-                    <span className="text-slate-500">
-                      Meters: <strong className="font-mono text-slate-900">{totals.meters}</strong>
-                    </span>
-                    <span className="text-slate-500">
-                      Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
-                    </span>
-                  </div>
-                  <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
-                    Add Item
-                  </Button>
-                </div>
-              }
-            />
-            <DataTable
-              columns={itemColumns}
-              rows={items}
-              selectedRowId={selectedItemId}
-              onSelectRow={setSelectedItemId}
-              onCellChange={handleItemChange}
-              onCellKeyDown={(rowId, key, e) => {
-                if (e.key !== 'F2') return;
-                const cellId = `cell-${rowId}-${String(key)}`;
-                if (key === 'itemName') {
-                  e.preventDefault();
-                  openF2Master({
-                    fieldKind: 'item',
-                    returnFocusId: cellId,
-                    onSelectCreated: (rec) => applyF2Selection('item', rec, rowId),
-                  });
-                } else if (key === 'cut') {
-                  e.preventDefault();
-                  openF2Master({
-                    fieldKind: 'cut',
-                    returnFocusId: cellId,
-                    onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
-                  });
-                } else if (key === 'rtOn') {
-                  e.preventDefault();
-                  openF2Master({
-                    fieldKind: 'unit',
-                    returnFocusId: cellId,
-                    onSelectCreated: (rec) => applyF2Selection('unit', rec, rowId),
-                  });
-                }
-              }}
-              onDeleteRow={deleteItemRow}
-            />
-          </Card>
-        </div>
+      {/* Full-Width Invoice Line Items Table */}
+      <Card className="flex-1 min-h-0 flex flex-col">
+        <CardHeader
+          title="Invoice Line Items"
+          subtitle="Items & Units loaded from database masters; amounts auto-calculate"
+          icon="inventory"
+          action={
+            <div className="flex items-center gap-3">
+              <div className="hidden md:flex items-center gap-4 text-xs">
+                <span className="text-slate-500">
+                  Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Meters: <strong className="font-mono text-slate-900">{totals.meters}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
+                </span>
+              </div>
+              <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
+                Add Item
+              </Button>
+            </div>
+          }
+        />
+        <DataTable
+          columns={itemColumns}
+          rows={items}
+          selectedRowId={selectedItemId}
+          onSelectRow={setSelectedItemId}
+          onCellChange={handleItemChange}
+          onCellKeyDown={(rowId, key, e) => {
+            if (e.key !== 'F2') return;
+            const cellId = `cell-${rowId}-${String(key)}`;
+            if (key === 'itemName') {
+              e.preventDefault();
+              openF2Master({
+                fieldKind: 'item',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('item', rec, rowId),
+              });
+            } else if (key === 'cut') {
+              e.preventDefault();
+              openF2Master({
+                fieldKind: 'cut',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
+              });
+            } else if (key === 'rtOn') {
+              e.preventDefault();
+              openF2Master({
+                fieldKind: 'unit',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => applyF2Selection('unit', rec, rowId),
+              });
+            }
+          }}
+          onDeleteRow={deleteItemRow}
+        />
+      </Card>
 
-        {/* Sundry Charges + Net Summary */}
-        <div className="xl:col-span-4 flex flex-col gap-2 min-h-0">
-          <Card className="flex-1 min-h-0 flex flex-col">
-            <CardHeader
-              title="Sundry Charges & Discounts"
-              subtitle="Loaded from Sundry Master"
-              icon="tune"
-              action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon="add"
-                  onClick={() => {
-                    const nextId = `sun-${Date.now()}`;
-                    setSundryRows((prev) => [
-                      ...prev,
-                      {
-                        id: nextId,
-                        sno: String(prev.length + 1),
-                        sundryName: '',
-                        addLess: 'ADD',
-                        calcBy: 'AMOUNT',
-                        calcOn: 'Manual',
-                        rateAmt: '0.00',
-                        amount: '0.00',
-                      },
-                    ]);
-                    setSelectedSundryId(nextId);
-                  }}
-                >
-                  Add Sundry
-                </Button>
-              }
-            />
+      {/* Compact Full-Width Bottom Row: Sundry Charges & Bill Summary */}
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+        <Card className="xl:col-span-8 flex flex-col min-h-0">
+          <CardHeader
+            title="Sundry Charges & Discounts"
+            subtitle="Loaded from Sundry Master"
+            icon="tune"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                icon="add"
+                onClick={() => {
+                  const nextId = `sun-${Date.now()}`;
+                  setSundryRows((prev) => [
+                    ...prev,
+                    {
+                      id: nextId,
+                      sno: String(prev.length + 1),
+                      sundryName: '',
+                      addLess: 'ADD',
+                      calcBy: 'AMOUNT',
+                      calcOn: 'Manual',
+                      rateAmt: '0.00',
+                      amount: '0.00',
+                    },
+                  ]);
+                  setSelectedSundryId(nextId);
+                }}
+              >
+                Add Sundry
+              </Button>
+            }
+          />
+          <div className="max-h-[120px] overflow-auto">
             <DataTable
               columns={sundryColumns}
               rows={sundryRows}
@@ -1566,38 +1563,38 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                 setSelectedSundryId(remaining[0].id);
               }}
             />
-          </Card>
+          </div>
+        </Card>
 
-          <Card className="shrink-0">
-            <CardHeader title="Bill Summary" icon="calculate" />
-            <div className="p-2.5 space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
-                <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
+        <Card className="xl:col-span-4 flex flex-col justify-between">
+          <CardHeader title="Bill Summary" icon="calculate" />
+          <div className="p-2 space-y-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
+              <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
+              <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
+            </div>
+
+            <div className="pt-1 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px]">
+              <div>
+                <div className="text-slate-500">Gross</div>
+                <div className="font-mono font-semibold text-slate-900">₹{totals.gross}</div>
               </div>
-
-              <div className="pt-1.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px]">
-                <div>
-                  <div className="text-slate-500">Gross</div>
-                  <div className="font-mono font-semibold text-slate-900">₹{totals.gross}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500">Sundry +/-</div>
-                  <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500">Round Off</div>
-                  <div className="font-mono font-semibold text-slate-900">₹{totals.roundOff}</div>
-                </div>
+              <div>
+                <div className="text-slate-500">Sundry +/-</div>
+                <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
               </div>
-
-              <div className="rounded-lg bg-brand-50 border border-brand-200 px-3 py-2 flex items-center justify-between">
-                <span className="font-display text-xs font-bold text-brand-900">Net Amount</span>
-                <span className="font-mono text-base font-bold text-brand-700">₹{totals.net}</span>
+              <div>
+                <div className="text-slate-500">Round Off</div>
+                <div className="font-mono font-semibold text-slate-900">₹{totals.roundOff}</div>
               </div>
             </div>
-          </Card>
-        </div>
+
+            <div className="rounded-lg bg-brand-50 border border-brand-200 px-2.5 py-1.5 flex items-center justify-between">
+              <span className="font-display text-xs font-bold text-brand-900">Net Amount</span>
+              <span className="font-mono text-base font-bold text-brand-700">₹{totals.net}</span>
+            </div>
+          </div>
+        </Card>
       </div>
 
       <WorkspaceActionBar

@@ -171,9 +171,9 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       />
 
       {loading ? (
-        <div className="px-4 py-4 text-xs text-slate-500">Loading Finish Offer orders...</div>
+        <div className="px-3 py-2 text-xs text-slate-500">Loading Finish Offer orders...</div>
       ) : visiblePending.length === 0 && (!showCompleted || visibleCompleted.length === 0) ? (
-        <div className="px-4 py-4 text-xs text-slate-500 flex items-center justify-between">
+        <div className="px-3 py-2 text-xs text-slate-500 flex items-center justify-between">
           <span>
             {normalizedSearch
               ? 'No Finish Offer orders match your search.'
@@ -181,8 +181,8 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
           </span>
         </div>
       ) : (
-        <div className="overflow-auto max-h-[340px]">
-          <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
+        <div className="overflow-auto max-h-[120px]">
+          <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50">
               <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                 <th className="w-10 px-3 py-2 text-center">Sel</th>

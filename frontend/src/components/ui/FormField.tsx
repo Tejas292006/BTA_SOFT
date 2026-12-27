@@ -45,7 +45,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   onKeyDown,
   hintTitle,
 }) => {
-  const baseInput = `w-full min-h-[34px] h-[34px] rounded-md border text-[13px] leading-snug px-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
+  const baseInput = `w-full h-7 rounded-md border text-xs leading-tight px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
     readOnly
@@ -71,11 +71,11 @@ export const FormField: React.FC<FormFieldProps> = ({
     : hintTitle;
 
   return (
-    <div className={`flex flex-col gap-1 min-w-0 ${className}`}>
+    <div className={`flex flex-col gap-0.5 min-w-0 ${className}`}>
       <label
         htmlFor={id}
         title={label}
-        className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 leading-tight truncate"
+        className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 leading-none truncate"
       >
         {label}
       </label>
