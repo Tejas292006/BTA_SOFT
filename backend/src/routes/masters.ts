@@ -233,11 +233,106 @@ mastersRouter.delete('/states/:id', async (req: Request, res: Response, next: Ne
   }
 });
 
+async function ensureCategoryExists(companyId: string, categoryName: string | null): Promise<string | null> {
+  if (!categoryName) return null;
+  const cat = await prisma.categoryMaster.upsert({
+    where: { companyId_name: { companyId, name: categoryName } },
+    update: {},
+    create: { companyId, name: categoryName },
+  });
+  return cat.id;
+}
+
+// ---------------------------------------------------------------------------
+// CATEGORIES (Group Name / Category Master)
+// ---------------------------------------------------------------------------
+
+mastersRouter.get('/categories', async (_req, res, next) => {
+  try {
+    const snapshot = await getWorkspaceSnapshot();
+    res.json({ items: snapshot.categories });
+  } catch (err) {
+    next(err);
+  }
+});
+
+mastersRouter.post('/categories', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Category Name is required.' });
+      return;
+    }
+
+    const created = await prisma.categoryMaster.create({
+      data: {
+        companyId: ctx.companyId,
+        name,
+        description: cleanOptionalString(body.description),
+      },
+    });
+    invalidateWorkspaceCache();
+    res.status(201).json({ item: created });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Category');
+  }
+});
+
+mastersRouter.put('/categories/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Category Name is required.' });
+      return;
+    }
+
+    const existing = await prisma.categoryMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Category not found.' });
+      return;
+    }
+
+    const updated = await prisma.categoryMaster.update({
+      where: { id },
+      data: {
+        name,
+        description: cleanOptionalString(body.description),
+      },
+    });
+    invalidateWorkspaceCache();
+    res.json({ item: updated });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Category');
+  }
+});
+
+mastersRouter.delete('/categories/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const existing = await prisma.categoryMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Category not found.' });
+      return;
+    }
+    await prisma.categoryMaster.delete({ where: { id } });
+    invalidateWorkspaceCache();
+    res.json({ deleted: true });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Category');
+  }
+});
+
 // ---------------------------------------------------------------------------
 // CUTS
 // ---------------------------------------------------------------------------
 
-const ALLOWED_CUT_UNITS = new Set(['MTR', 'PCS', 'KGS']);
+const ALLOWED_CUT_UNITS = new Set(['MTR', 'METER', 'PCS', 'PIECE', 'KGS', 'KG']);
 const ALLOWED_CUT_TYPES = new Set(['LUMP', 'THAN', 'T/L', 'FENT', 'PCS', 'SAMPLE']);
 
 mastersRouter.get('/cuts', async (_req, res, next) => {
@@ -270,10 +365,22 @@ mastersRouter.post('/cuts', async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    let categoryId = cleanOptionalString(body.categoryId);
+    let categoryName = cleanOptionalString(body.categoryName)?.toUpperCase() ?? null;
+    if (categoryId) {
+      const cat = await prisma.categoryMaster.findFirst({ where: { id: categoryId, companyId: ctx.companyId } });
+      if (cat) categoryName = cat.name;
+      else categoryId = null;
+    } else if (categoryName) {
+      categoryId = await ensureCategoryExists(ctx.companyId, categoryName);
+    }
+
     const created = await prisma.cutMaster.create({
       data: {
         companyId: ctx.companyId,
         name,
+        categoryId,
+        categoryName,
         unit,
         cutType,
         orderNo: parseIntSafe(body.orderNo, 0),
@@ -314,10 +421,22 @@ mastersRouter.put('/cuts/:id', async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    let categoryId = cleanOptionalString(body.categoryId);
+    let categoryName = cleanOptionalString(body.categoryName)?.toUpperCase() ?? null;
+    if (categoryId) {
+      const cat = await prisma.categoryMaster.findFirst({ where: { id: categoryId, companyId: ctx.companyId } });
+      if (cat) categoryName = cat.name;
+      else categoryId = null;
+    } else if (categoryName) {
+      categoryId = await ensureCategoryExists(ctx.companyId, categoryName);
+    }
+
     const updated = await prisma.cutMaster.update({
       where: { id },
       data: {
         name,
+        categoryId,
+        categoryName,
         unit,
         cutType,
         orderNo: parseIntSafe(body.orderNo, 0),
@@ -892,6 +1011,7 @@ mastersRouter.post('/items', async (req: Request, res: Response, next: NextFunct
     }
 
     await ensureMillExists(ctx.companyId, millName);
+    await ensureCategoryExists(ctx.companyId, groupName);
 
     const created = await prisma.item.create({
       data: {
@@ -935,6 +1055,7 @@ mastersRouter.put('/items/:id', async (req: Request, res: Response, next: NextFu
     }
 
     await ensureMillExists(ctx.companyId, millName);
+    await ensureCategoryExists(ctx.companyId, groupName);
 
     const updated = await prisma.item.update({
       where: { id },

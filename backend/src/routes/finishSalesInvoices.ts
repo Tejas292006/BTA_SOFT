@@ -75,15 +75,24 @@ interface NormalizedInvoiceItemInput {
   caseNo: string | null;
   itemId: string | null;
   itemName: string;
+  categoryName: string | null;
   descr: string | null;
   bales: number | null;
   cut: string | null;
   pcs: number;
   meters: number;
+  kgs: number;
   rate: number;
   rateOn: string;
   cdPercent: number;
   amount: number;
+}
+
+function getInvoiceRateBaseQty(rateOn: string, pcs: number, meters: number, kgs: number): number {
+  const upper = rateOn.trim().toUpperCase();
+  if (upper === 'PCS' || upper === 'PIECE') return pcs;
+  if (upper === 'KG' || upper === 'KGS') return kgs;
+  return meters;
 }
 
 async function normalizeInvoiceItems(
@@ -93,6 +102,7 @@ async function normalizeInvoiceItems(
   items: NormalizedInvoiceItemInput[];
   totalPcs: number;
   totalMeters: number;
+  totalKgs: number;
   grossAmount: number;
   forceCompleteOfferItemIds: string[];
   unforceOfferItemIds: string[];
@@ -103,6 +113,7 @@ async function normalizeInvoiceItems(
       items: [],
       totalPcs: 0,
       totalMeters: 0,
+      totalKgs: 0,
       grossAmount: 0,
       forceCompleteOfferItemIds: [],
       unforceOfferItemIds: [],
@@ -152,6 +163,7 @@ async function normalizeInvoiceItems(
   const affectedOfferSet = new Set<string>();
   let totalPcs = 0;
   let totalMeters = 0;
+  let totalKgs = 0;
   let grossAmount = 0;
 
   for (let i = 0; i < validRows.length; i += 1) {
@@ -159,16 +171,18 @@ async function normalizeInvoiceItems(
     const itemName = String(row.itemName).trim();
     const pcs = toNumber(row.pcs, 0);
     const meters = toNumber(row.meters, 0);
+    const kgs = toNumber(row.kgs, 0);
     const rate = toNumber(row.rate, 0);
     const rateOn = toUnitType(row.rateOn ?? row.rtOn);
     const cdPercent = toNumber(row.cdPercent, 0);
     const computedAmt =
       row.amount !== undefined && row.amount !== ''
         ? toNumber(row.amount, 0)
-        : (rateOn === 'PCS' ? pcs : meters) * rate * (1 - cdPercent / 100);
+        : getInvoiceRateBaseQty(rateOn, pcs, meters, kgs) * rate * (1 - cdPercent / 100);
 
     totalPcs += pcs;
     totalMeters += meters;
+    totalKgs += kgs;
     grossAmount += computedAmt;
 
     const rawOfferItemId = cleanStr(row.offerItemId);
@@ -197,11 +211,13 @@ async function normalizeInvoiceItems(
       caseNo: cleanStr(row.caseNo),
       itemId: itemByLowerName.get(itemName.toLowerCase()) ?? null,
       itemName,
+      categoryName: cleanStr(row.categoryName)?.toUpperCase() ?? null,
       descr: cleanStr(row.descr),
       bales: toNullableNumber(row.bales),
       cut: cleanStr(row.cut),
       pcs,
       meters,
+      kgs,
       rate,
       rateOn,
       cdPercent,
@@ -213,6 +229,7 @@ async function normalizeInvoiceItems(
     items,
     totalPcs: Number(totalPcs.toFixed(2)),
     totalMeters: Number(totalMeters.toFixed(2)),
+    totalKgs: Number(totalKgs.toFixed(2)),
     grossAmount: Number(grossAmount.toFixed(2)),
     forceCompleteOfferItemIds: Array.from(forceCompleteSet),
     unforceOfferItemIds: Array.from(unforceSet).filter((id) => !forceCompleteSet.has(id)),
@@ -372,6 +389,7 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
       items,
       totalPcs,
       totalMeters,
+      totalKgs,
       grossAmount,
       forceCompleteOfferItemIds,
       affectedOfferIds,
@@ -416,6 +434,7 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
             remarks: cleanStr(body.remarks),
             totalPcs,
             totalMeters,
+            totalKgs,
             grossAmount,
             otherCommRem: cleanStr(body.otherCommRem),
             otherCommAmt,
@@ -510,6 +529,7 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
       items,
       totalPcs,
       totalMeters,
+      totalKgs,
       grossAmount,
       forceCompleteOfferItemIds,
       unforceOfferItemIds,
@@ -556,6 +576,7 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
             remarks: cleanStr(body.remarks),
             totalPcs,
             totalMeters,
+            totalKgs,
             grossAmount,
             otherCommRem: cleanStr(body.otherCommRem),
             otherCommAmt,

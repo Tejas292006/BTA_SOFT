@@ -8,6 +8,7 @@ export interface TableColumn<T> {
   placeholder?: string;
   options?: string[];
   optionItems?: Array<{ value: string; label: string }>;
+  getOptionItems?: (row: T) => Array<{ value: string; label: string }>;
   emptyOptionLabel?: string;
 }
 
@@ -34,10 +35,10 @@ export function DataTable<T extends { id: string }>({
   onDeleteRow,
 }: DataTableProps<T>) {
   return (
-    <div className="overflow-auto flex-1 min-h-0">
+    <div className="flex-1 min-h-0 overflow-visible">
       <table className="w-full border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-slate-50">
-          <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+          <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
             {columns.map((col) => {
               const alignClass =
                 col.align === 'right'
@@ -48,16 +49,16 @@ export function DataTable<T extends { id: string }>({
               return (
                 <th
                   key={String(col.key)}
-                  className={`${col.widthClass ?? ''} px-2.5 py-2 whitespace-nowrap ${alignClass}`}
+                  className={`${col.widthClass ?? ''} px-1.5 py-1.5 whitespace-nowrap ${alignClass}`}
                 >
                   {col.header}
                 </th>
               );
             })}
-            {onDeleteRow && <th className="w-10 px-2 py-2.5 text-center" aria-label="Row actions" />}
+            {onDeleteRow && <th className="w-8 px-1 py-1.5 text-center" aria-label="Row actions" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-[13px]">
+        <tbody className="divide-y divide-slate-100 text-xs">
           {rows.map((row) => {
             const isSelected = row.id === selectedRowId;
             return (
@@ -77,6 +78,7 @@ export function DataTable<T extends { id: string }>({
                       ? 'text-center'
                       : 'text-left';
                   const selectOptions =
+                    col.getOptionItems?.(row) ??
                     col.optionItems ??
                     col.options?.map((opt) => ({ value: opt, label: opt })) ??
                     [];
@@ -86,18 +88,18 @@ export function DataTable<T extends { id: string }>({
                   return (
                     <td
                       key={String(col.key)}
-                      className={`px-1.5 py-1.5 ${col.widthClass ?? ''} ${alignClass} ${
+                      className={`px-1 py-1 ${col.widthClass ?? ''} ${alignClass} ${
                         col.tabular ? 'font-mono tabular-nums' : 'font-sans'
                       }`}
                     >
                       {col.readOnly || !onCellChange ? (
                         <span
-                          className="block px-2 py-1 text-slate-700 font-medium whitespace-nowrap"
+                          className="block px-1 py-0.5 text-slate-700 font-medium whitespace-nowrap"
                           title={raw}
                         >
                           {raw}
                         </span>
-                      ) : col.optionItems || col.options ? (
+                      ) : col.getOptionItems || col.optionItems || col.options ? (
                         <select
                           id={`cell-${row.id}-${String(col.key)}`}
                           value={raw}
@@ -105,7 +107,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-8 rounded border border-slate-200/70 bg-white px-2 text-[13px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white px-1 text-xs text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>

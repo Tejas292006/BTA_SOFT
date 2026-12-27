@@ -42,15 +42,27 @@ interface NormalizedItemInput {
   sno: number;
   itemId: string | null;
   itemName: string;
+  categoryName: string | null;
   cut: number | null;
+  cutName: string | null;
   shadeDet: string | null;
   pcs: number;
   quantity: number;
+  kgs: number;
   qtyType: string;
   rate: number;
+  rateOn: string;
+  amount: number;
   cancelQty: number;
   remark: string | null;
   isCleared: boolean;
+}
+
+function getRateBaseQty(rateOn: string, pcs: number, meters: number, kgs: number): number {
+  const upper = rateOn.trim().toUpperCase();
+  if (upper === 'PCS' || upper === 'PIECE') return pcs;
+  if (upper === 'KG' || upper === 'KGS') return kgs;
+  return meters;
 }
 
 async function normalizeOfferItems(
@@ -74,10 +86,10 @@ async function normalizeOfferItems(
             companyId,
             OR: uniqueNames.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } })),
           },
-          select: { id: true, name: true },
+          select: { id: true, name: true, groupName: true },
         })
       : [];
-  const itemByLowerName = new Map(matchedItems.map((m) => [m.name.toLowerCase(), m.id]));
+  const itemByLowerName = new Map(matchedItems.map((m) => [m.name.toLowerCase(), m]));
 
   const items: NormalizedItemInput[] = [];
   let totalPcs = 0;
@@ -86,9 +98,22 @@ async function normalizeOfferItems(
   for (let i = 0; i < validRows.length; i += 1) {
     const row = validRows[i];
     const itemName = String(row.itemName).trim();
+    const matched = itemByLowerName.get(itemName.toLowerCase());
 
+    const cutRaw = cleanStr(row.cutName ?? row.cut);
+    const parsedCut = toNullableNumber(cutRaw);
     const pcs = toNumber(row.pcs, 0);
-    const quantity = toNumber(row.quantity, 0);
+    const rawQty = toNumber(row.quantity, 0);
+    const quantity = rawQty > 0 ? rawQty : parsedCut !== null && pcs > 0 ? Number((parsedCut * pcs).toFixed(2)) : 0;
+    const kgs = toNumber(row.kgs, 0);
+    const rate = toNumber(row.rate, 0);
+    const rateOn = toUnitType(row.rateOn ?? row.qtyType ?? 'METER');
+    const qtyType = toUnitType(row.qtyType ?? rateOn);
+    const computedAmt =
+      row.amount !== undefined && row.amount !== ''
+        ? toNumber(row.amount, 0)
+        : Number((getRateBaseQty(rateOn, pcs, quantity, kgs) * rate).toFixed(2));
+
     totalPcs += pcs;
     totalQuantity += quantity;
 
@@ -99,14 +124,19 @@ async function normalizeOfferItems(
 
     items.push({
       sno: i + 1,
-      itemId: itemByLowerName.get(itemName.toLowerCase()) ?? null,
+      itemId: matched?.id ?? null,
       itemName,
-      cut: toNullableNumber(row.cut),
+      categoryName: cleanStr(row.categoryName)?.toUpperCase() ?? matched?.groupName ?? null,
+      cut: parsedCut,
+      cutName: cutRaw,
       shadeDet: cleanStr(row.shadeDet),
       pcs,
       quantity,
-      qtyType: toUnitType(row.qtyType),
-      rate: toNumber(row.rate, 0),
+      kgs,
+      qtyType,
+      rate,
+      rateOn,
+      amount: computedAmt,
       cancelQty: toNumber(row.cancelQty, 0),
       remark: cleanStr(row.remark),
       isCleared,
@@ -229,11 +259,16 @@ finishOffersRouter.get('/pending', async (req: Request, res: Response, next: Nex
           salesManName: offer.salesMan?.name ?? '',
           sno: item.sno,
           itemName: item.itemName,
+          categoryName: item.categoryName ?? '',
           cut: item.cut !== null ? Number(item.cut) : null,
+          cutName: item.cutName ?? (item.cut !== null ? String(Number(item.cut)) : ''),
           shadeDet: item.shadeDet ?? '',
           pcs: Number(item.pcs),
+          kgs: Number(item.kgs),
           qtyType: item.qtyType,
+          rateOn: item.rateOn || item.qtyType,
           rate: Number(item.rate),
+          amount: Number(item.amount),
           remark: item.remark ?? '',
           isCleared: item.isCleared,
           orderedQty: bal.orderedQty,
@@ -382,7 +417,7 @@ finishOffersRouter.post('/', async (req: Request, res: Response, next: NextFunct
             companyId: ctx.companyId,
             financialYearId: ctx.financialYearId,
             entryNo,
-            offerNo: cleanStr(body.offerNo),
+            offerNo: cleanStr(body.offerNo) ?? String(entryNo),
             offerDate,
             suppOfferNo: cleanStr(body.suppOfferNo ?? body.suppOfNo),
             agentOfferNo: cleanStr(body.agentOfferNo ?? body.agentOfNo),

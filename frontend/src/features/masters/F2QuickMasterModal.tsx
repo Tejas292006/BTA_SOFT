@@ -18,6 +18,7 @@ export type F2MasterKind =
   | 'city'
   | 'state'
   | 'item'
+  | 'category'
   | 'cut'
   | 'unit'
   | 'paymentMode'
@@ -46,7 +47,8 @@ const META: Record<F2MasterKind, { title: string; subtitle: string; icon: string
   transport: { title: 'Quick Add Transport', subtitle: 'Saves directly to Transport Master', icon: 'local_shipping' },
   city: { title: 'Quick Add City', subtitle: 'City Name & State Name compulsory', icon: 'location_city' },
   state: { title: 'Quick Add State', subtitle: 'Saves directly to State Master', icon: 'map' },
-  item: { title: 'Quick Add Item', subtitle: 'Item Name, Group Name & Mill Name compulsory', icon: 'inventory_2' },
+  item: { title: 'Quick Add Item', subtitle: 'Item Name, Category (Group) & Mill Name compulsory', icon: 'inventory_2' },
+  category: { title: 'Quick Add Category', subtitle: 'Saves directly to Category Master', icon: 'category' },
   cut: { title: 'Quick Add Cut', subtitle: 'Cut Name, Unit & Cut Type compulsory', icon: 'content_cut' },
   unit: { title: 'Quick Add Unit', subtitle: 'Saves directly to Unit Master', icon: 'straighten' },
   paymentMode: { title: 'Quick Add Payment Mode', subtitle: 'Saves directly to Payment Mode Master', icon: 'credit_card' },
@@ -266,11 +268,20 @@ export const F2QuickMasterModal: React.FC<F2QuickMasterModalProps> = ({
             defaultRateOn: 'MTR',
           },
         };
+      case 'category':
+        return {
+          url: '/api/masters/categories',
+          body: {
+            name: name.trim(),
+            description: description.trim() || null,
+          },
+        };
       case 'cut':
         return {
           url: '/api/masters/cuts',
           body: {
             name: name.trim(),
+            categoryName: groupName.trim() || null,
             unit: cutUnit,
             cutType,
             orderNo: orderNo || 0,
@@ -593,6 +604,15 @@ export const F2QuickMasterModal: React.FC<F2QuickMasterModalProps> = ({
 
             {kind === 'cut' && (
               <>
+                <div className="flex flex-col gap-0.5 sm:col-span-2">
+                  <label className={labelCls}>Category Master</label>
+                  <select value={groupName} onChange={(e) => setGroupName(e.target.value)} className={inputCls}>
+                    <option value="">Select Category...</option>
+                    {Array.from(new Set([...ITEM_GROUPS, ...(ctx?.categories.map((c) => c.name) ?? [])])).sort().map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="flex flex-col gap-0.5">
                   <label className={labelCls}>Unit *</label>
                   <select required value={cutUnit} onChange={(e) => setCutUnit(e.target.value)} className={inputCls}>
@@ -612,7 +632,7 @@ export const F2QuickMasterModal: React.FC<F2QuickMasterModalProps> = ({
               </>
             )}
 
-            {(kind === 'paymentMode' || kind === 'sampleType' || kind === 'narration') && (
+            {(kind === 'category' || kind === 'paymentMode' || kind === 'sampleType' || kind === 'narration') && (
               <div className="flex flex-col gap-0.5 sm:col-span-2">
                 <label className={labelCls}>{kind === 'narration' ? 'Condition / Remark Text' : 'Description'}</label>
                 <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />

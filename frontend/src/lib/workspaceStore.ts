@@ -16,9 +16,17 @@ export interface CityOption {
   pincode: string | null;
 }
 
+export interface CategoryOption {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 export interface CutOption {
   id: string;
   name: string;
+  categoryId: string | null;
+  categoryName: string | null;
   unit: string;
   cutType: string;
   orderNo: number;
@@ -232,6 +240,7 @@ export interface WorkspaceContextData {
   sundryMasters: SundryMasterOption[];
   narrations: NarrationOption[];
   states: StateOption[];
+  categories: CategoryOption[];
   cuts: CutOption[];
   citiesList: CityOption[];
   cities: string[];
@@ -323,6 +332,7 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       sundryMasters: data.sundryMasters ?? [],
       narrations: data.narrations ?? [],
       states: data.states ?? [],
+      categories: data.categories ?? [],
       cuts: data.cuts ?? [],
       citiesList: data.citiesList ?? [],
       cities: Array.isArray(data.cities) ? data.cities : [],

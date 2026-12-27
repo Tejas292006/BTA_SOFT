@@ -99,9 +99,12 @@ async function main() {
   }
 
   const units = [
-    { code: 'MTR', name: 'Meters', description: 'Standard fabric length unit' },
-    { code: 'PCS', name: 'Pieces', description: 'Piece / Thaan count' },
-    { code: 'KGS', name: 'Kilograms', description: 'Weight in kg' },
+    { code: 'METER', name: 'Meter', description: 'Standard fabric length unit' },
+    { code: 'PIECE', name: 'Piece', description: 'Piece / Thaan count' },
+    { code: 'KG', name: 'Kilogram', description: 'Weight in kg' },
+    { code: 'MTR', name: 'Meters', description: 'Standard fabric length unit (short)' },
+    { code: 'PCS', name: 'Pieces', description: 'Piece / Thaan count (short)' },
+    { code: 'KGS', name: 'Kilograms', description: 'Weight in kg (short)' },
     { code: 'CM', name: 'Centimeters', description: 'Centimeter length unit' },
     { code: 'M', name: 'Meter (Short)', description: 'Short meter label' },
   ];
@@ -110,6 +113,25 @@ async function main() {
       where: { companyId_code: { companyId: company.id, code: u.code } },
       update: {},
       create: { companyId: company.id, code: u.code, name: u.name, description: u.description },
+    });
+  }
+
+  const categories = [
+    { name: 'FINISH', description: 'Finished fabric' },
+    { name: 'YARN', description: 'Yarn material' },
+    { name: 'GREY', description: 'Grey fabric' },
+    { name: 'SUITING', description: 'Suiting fabric' },
+    { name: 'SHIRTING', description: 'Shirting fabric' },
+    { name: 'SAREE', description: 'Saree items' },
+    { name: 'DRESS MATERIAL', description: 'Dress material' },
+    { name: 'COTTON', description: 'Cotton items' },
+    { name: 'SYNTHETIC', description: 'Synthetic items' },
+  ];
+  for (const cat of categories) {
+    await prisma.categoryMaster.upsert({
+      where: { companyId_name: { companyId: company.id, name: cat.name } },
+      update: {},
+      create: { companyId: company.id, name: cat.name, description: cat.description },
     });
   }
 

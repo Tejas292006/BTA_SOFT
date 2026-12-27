@@ -8,8 +8,15 @@ import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/Works
 import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
+  computeAmountByRateOn,
+  computeMetersFromCutPcs,
+  filterCutsByCategory,
+  filterItemsBySupplier,
+} from '../../lib/calcUtils';
+import {
   applyCreatedMasterToCache,
   BrokerOption,
+  CutOption,
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
@@ -32,15 +39,16 @@ interface FinishOfferRow {
   id: string;
   sno: string;
   itemName: string;
+  categoryName: string;
   cut: string;
   shadeDet: string;
   pcs: string;
   quantity: string;
-  qtyType: string;
+  kgs: string;
+  rateOn: string;
   rate: string;
-  cancelQty: string;
+  amount: string;
   remark: string;
-  clear: string;
 }
 
 interface FinishOfferWindowProps {
@@ -50,19 +58,20 @@ interface FinishOfferWindowProps {
 
 const DEFAULT_TERMS = ['', '', '', ''];
 
-const createEmptyRow = (index: number, defaultUnit = ''): FinishOfferRow => ({
+const createEmptyRow = (index: number, defaultUnit = 'METER'): FinishOfferRow => ({
   id: `offer-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
   itemName: '',
+  categoryName: '',
   cut: '',
   shadeDet: '',
   pcs: '',
   quantity: '',
-  qtyType: defaultUnit,
+  kgs: '',
+  rateOn: defaultUnit || 'METER',
   rate: '',
-  cancelQty: '',
+  amount: '',
   remark: '',
-  clear: 'NO',
 });
 
 export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
@@ -76,6 +85,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const [transports, setTransports] = useState<TransportOption[]>(() => initialCache?.transports ?? []);
   const [brokers, setBrokers] = useState<BrokerOption[]>(() => initialCache?.brokers ?? []);
   const [itemsMaster, setItemsMaster] = useState<ItemOption[]>(() => initialCache?.items ?? []);
+  const [cutsMaster, setCutsMaster] = useState<CutOption[]>(() => initialCache?.cuts ?? []);
   const [unitsMaster, setUnitsMaster] = useState<UnitOption[]>(() => initialCache?.units ?? []);
   const [narrationsMaster, setNarrationsMaster] = useState<NarrationOption[]>(
     () => initialCache?.narrations ?? [],
@@ -162,7 +172,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       case 'unit':
         if (rowId) {
           const code = String(rec.code ?? name);
-          setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, qtyType: code } : r)));
+          setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, rateOn: code } : r)));
         }
         break;
       case 'narration':
@@ -191,7 +201,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const [form, setForm] = useState(() => ({
     entryNo: String(initialCache?.nextOfferEntryNo ?? 1),
-    offerNo: '',
+    offerNo: String(initialCache?.nextOfferEntryNo ?? 1),
     offerDate: initialCache?.serverDate ?? getLocalTodayIso(),
     suppOfNo: '',
     agentOfNo: '',
@@ -225,7 +235,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       setErrorMessage(null);
       setForm({
         entryNo: String(nextEntryNo),
-        offerNo: '',
+        offerNo: String(nextEntryNo),
         offerDate,
         suppOfNo: '',
         agentOfNo: '',
@@ -261,6 +271,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         setTransports(data.transports);
         setBrokers(data.brokers);
         setItemsMaster(data.items);
+        setCutsMaster(data.cuts);
         setUnitsMaster(data.units);
         setNarrationsMaster(data.narrations);
         setCities(data.cities);
@@ -292,6 +303,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         setTransports(data.transports);
         setBrokers(data.brokers);
         setItemsMaster(data.items);
+        setCutsMaster(data.cuts);
         setUnitsMaster(data.units);
         setNarrationsMaster(data.narrations);
         setCities(data.cities);
@@ -303,9 +315,13 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const totals = useMemo(() => {
     const totalPcs = rows.reduce((sum, r) => sum + (parseFloat(r.pcs) || 0), 0);
     const totalQty = rows.reduce((sum, r) => sum + (parseFloat(r.quantity) || 0), 0);
+    const totalKgs = rows.reduce((sum, r) => sum + (parseFloat(r.kgs) || 0), 0);
+    const totalAmt = rows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
     return {
       pcs: totalPcs.toFixed(2),
       qty: totalQty.toFixed(2),
+      kgs: totalKgs.toFixed(2),
+      amount: totalAmt.toFixed(2),
     };
   }, [rows]);
 
@@ -336,14 +352,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     [transports],
   );
 
-  const agentSelectOptions = useMemo<SelectOptionItem[]>(
-    () =>
-      brokers
-        .filter((b) => b.role === 'AGENT')
-        .map((b) => ({ value: b.id, label: b.city ? `${b.name} (${b.city})` : b.name })),
-    [brokers],
-  );
-
   const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
@@ -363,14 +371,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     [brokers],
   );
 
-  const salesManSelectOptions = useMemo<SelectOptionItem[]>(
-    () =>
-      brokers
-        .filter((b) => b.role === 'SALESMAN')
-        .map((b) => ({ value: b.id, label: b.name })),
-    [brokers],
-  );
-
   const citySelectOptions = useMemo<string[]>(() => {
     const current = form.despatch.trim().toUpperCase();
     if (current && !cities.includes(current)) {
@@ -379,9 +379,15 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     return cities;
   }, [cities, form.despatch]);
 
+  const selectedSupplierName = useMemo(
+    () => suppliers.find((s) => s.id === form.supplierId)?.name,
+    [suppliers, form.supplierId],
+  );
+
   const itemSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const filtered = filterItemsBySupplier(itemsMaster, selectedSupplierName);
     const map = new Map<string, SelectOptionItem>();
-    for (const it of itemsMaster) {
+    for (const it of filtered) {
       map.set(it.name, { value: it.name, label: it.name });
     }
     for (const r of rows) {
@@ -390,16 +396,19 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       }
     }
     return Array.from(map.values());
-  }, [itemsMaster, rows]);
+  }, [itemsMaster, selectedSupplierName, rows]);
 
   const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
     const map = new Map<string, SelectOptionItem>();
     for (const u of unitsMaster) {
-      map.set(u.code, { value: u.code, label: `${u.code} (${u.name})` });
+      map.set(u.code, { value: u.code, label: u.code });
+    }
+    for (const fallback of ['METER', 'PIECE', 'KG']) {
+      if (!map.has(fallback)) map.set(fallback, { value: fallback, label: fallback });
     }
     for (const r of rows) {
-      if (r.qtyType && !map.has(r.qtyType)) {
-        map.set(r.qtyType, { value: r.qtyType, label: r.qtyType });
+      if (r.rateOn && !map.has(r.rateOn)) {
+        map.set(r.rateOn, { value: r.rateOn, label: r.rateOn });
       }
     }
     return Array.from(map.values());
@@ -414,31 +423,45 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const columns = useMemo<TableColumn<FinishOfferRow>[]>(
     () => [
-      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
+      { key: 'sno', header: '#', widthClass: 'w-8', readOnly: true, tabular: true },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[200px]',
+        widthClass: 'w-[18%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: 'Select Item...',
+        emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier first',
       },
-      { key: 'cut', header: 'Cut', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'shadeDet', header: 'Shade Det.', widthClass: 'w-32', placeholder: 'Shade' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Quantity', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'categoryName', header: 'Category', widthClass: 'w-[10%]', readOnly: true },
       {
-        key: 'qtyType',
-        header: 'Qty Type',
-        widthClass: 'w-32',
+        key: 'cut',
+        header: 'Cut',
+        widthClass: 'w-[10%]',
+        emptyOptionLabel: 'Cut...',
+        getOptionItems: (row) => {
+          const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
+          const list = filtered.map((c) => ({ value: c.name, label: c.name }));
+          if (row.cut && !list.some((o) => o.value === row.cut)) {
+            list.unshift({ value: row.cut, label: row.cut });
+          }
+          return list;
+        },
+      },
+      { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'quantity', header: 'Meters', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'kgs', header: 'Kg', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0.00' },
+      {
+        key: 'rateOn',
+        header: 'Rate On',
+        widthClass: 'w-[9%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'cancelQty', header: 'Cancel Qty', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'remark', header: 'Remark', widthClass: 'min-w-[120px]' },
-      { key: 'clear', header: 'Clear', widthClass: 'w-20', options: ['NO', 'YES'] },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'amount', header: 'Amount', widthClass: 'w-[9%]', align: 'right', tabular: true, readOnly: true },
+      { key: 'remark', header: 'Remark', widthClass: 'w-[7%]' },
     ],
-    [itemSelectOptions, unitSelectOptions],
+    [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
   );
 
   const updateField = (key: keyof typeof form) => (value: string) => {
@@ -513,19 +536,43 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         if (key === 'itemName' && value) {
           const matched = itemsMaster.find((it) => it.name === value);
           if (matched) {
+            updated.categoryName = matched.groupName || matched.category || '';
             if (matched.defaultCut !== null && !updated.cut) {
               updated.cut = String(matched.defaultCut);
             }
             if (matched.defaultRate > 0 && !updated.rate) {
               updated.rate = String(matched.defaultRate);
             }
-            if (
-              matched.defaultRateOn &&
-              unitsMaster.some((u) => u.code === matched.defaultRateOn)
-            ) {
-              updated.qtyType = matched.defaultRateOn;
+            if (matched.defaultRateOn) {
+              updated.rateOn = matched.defaultRateOn;
+            }
+            const allowedCuts = filterCutsByCategory(cutsMaster, updated.categoryName);
+            if (updated.cut && allowedCuts.length > 0 && !allowedCuts.some((c) => c.name === updated.cut)) {
+              updated.cut = '';
             }
           }
+        }
+        if (key === 'cut' || key === 'pcs') {
+          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
+          if (calcMeters !== null) {
+            updated.quantity = calcMeters;
+          }
+        }
+        if (
+          key === 'itemName' ||
+          key === 'cut' ||
+          key === 'pcs' ||
+          key === 'quantity' ||
+          key === 'kgs' ||
+          key === 'rateOn' ||
+          key === 'rate'
+        ) {
+          const rate = parseFloat(updated.rate) || 0;
+          const pcs = parseFloat(updated.pcs) || 0;
+          const meters = parseFloat(updated.quantity) || 0;
+          const kgs = parseFloat(updated.kgs) || 0;
+          updated.amount =
+            rate > 0 ? computeAmountByRateOn(updated.rateOn, rate, pcs, meters, kgs).toFixed(2) : '';
         }
         return updated;
       }),
@@ -564,20 +611,45 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     });
 
     if (offer.items.length > 0) {
-      const mappedRows: FinishOfferRow[] = offer.items.map((item, idx) => ({
-        id: item.id || `loaded-row-${idx}`,
-        sno: String(item.sno),
-        itemName: item.itemName,
-        cut: item.cut !== null && item.cut !== undefined ? String(item.cut) : '',
-        shadeDet: item.shadeDet ?? '',
-        pcs: String(item.pcs),
-        quantity: String(item.quantity),
-        qtyType: item.qtyType || defaults.unitCode,
-        rate: String(item.rate),
-        cancelQty: String(item.cancelQty),
-        remark: item.remark ?? '',
-        clear: item.isCleared ? 'YES' : 'NO',
-      }));
+      const mappedRows: FinishOfferRow[] = offer.items.map((item, idx) => {
+        const itObj = item as typeof item & {
+          categoryName?: string | null;
+          cutName?: string | null;
+          kgs?: string | number | null;
+          rateOn?: string | null;
+          amount?: string | number | null;
+        };
+        const pcs = String(item.pcs ?? '');
+        const quantity = String(item.quantity ?? '');
+        const kgs = String(itObj.kgs ?? '0');
+        const rateOn = itObj.rateOn || item.qtyType || defaults.unitCode || 'METER';
+        const rate = String(item.rate ?? '');
+        const amount =
+          itObj.amount !== undefined && itObj.amount !== null
+            ? String(itObj.amount)
+            : computeAmountByRateOn(
+                rateOn,
+                parseFloat(rate) || 0,
+                parseFloat(pcs) || 0,
+                parseFloat(quantity) || 0,
+                parseFloat(kgs) || 0,
+              ).toFixed(2);
+        return {
+          id: item.id || `loaded-row-${idx}`,
+          sno: String(item.sno),
+          itemName: item.itemName,
+          categoryName: itObj.categoryName ?? '',
+          cut: itObj.cutName ?? (item.cut !== null && item.cut !== undefined ? String(item.cut) : ''),
+          shadeDet: item.shadeDet ?? '',
+          pcs,
+          quantity,
+          kgs,
+          rateOn,
+          rate,
+          amount,
+          remark: item.remark ?? '',
+        };
+      });
       setRows(mappedRows);
       setSelectedRowId(mappedRows[0].id);
     } else {
@@ -635,7 +707,11 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           caseIdNo: form.caseId,
           shadeDetail: form.shadeDetail,
           remarks: form.remarks,
-          items: rows,
+          items: rows.map((r) => ({
+            ...r,
+            cutName: r.cut,
+            qtyType: r.rateOn,
+          })),
           terms,
         }),
       });
@@ -876,16 +952,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               hintTitle="Press F2 to open City Master"
             />
             <FormField
-              id="agent"
-              label="Agent (F2)"
-              value={form.agentId}
-              onChange={updateField('agentId')}
-              optionItems={agentSelectOptions}
-              emptyOptionLabel="Select Agent..."
-              onKeyDown={openF2OnKey('agent')}
-              hintTitle="Press F2 to open Agent Master"
-            />
-            <FormField
               id="sub-agent"
               label="Sub Agent (F2)"
               value={form.subAgentId}
@@ -893,16 +959,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               optionItems={subAgentSelectOptions}
               emptyOptionLabel="Select Sub Agent..."
               onKeyDown={openF2OnKey('subAgent')}
-              hintTitle="Press F2 to open Agent Master"
-            />
-            <FormField
-              id="sales-man"
-              label="Sales Man (F2)"
-              value={form.salesManId}
-              onChange={updateField('salesManId')}
-              optionItems={salesManSelectOptions}
-              emptyOptionLabel="Select Sales Man..."
-              onKeyDown={openF2OnKey('salesMan')}
               hintTitle="Press F2 to open Agent Master"
             />
             <FormField
@@ -938,10 +994,16 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             <div className="flex items-center gap-3">
               <div className="hidden sm:flex items-center gap-3 text-xs">
                 <span className="text-slate-500">
-                  Total Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
+                  Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Total Qty: <strong className="font-mono text-slate-900">{totals.qty}</strong>
+                  Mtr: <strong className="font-mono text-slate-900">{totals.qty}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Kg: <strong className="font-mono text-slate-900">{totals.kgs}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Amt: <strong className="font-mono text-brand-700">₹{totals.amount}</strong>
                 </span>
               </div>
               <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
@@ -973,7 +1035,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
                 returnFocusId: cellId,
                 onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
               });
-            } else if (key === 'qtyType') {
+            } else if (key === 'rateOn') {
               e.preventDefault();
               openF2Master({
                 fieldKind: 'unit',

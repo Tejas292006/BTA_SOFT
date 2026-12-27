@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
-import { FormField } from '../../components/ui/FormField';
+import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
 import {
   CutOption,
@@ -23,6 +23,8 @@ export const CUT_TYPE_OPTIONS = ['Lump', 'Than', 'T/L', 'Fent', 'Pcs', 'Sample']
 
 const EMPTY_FORM = {
   name: '',
+  categoryId: '',
+  categoryName: '',
   unit: 'Mtr',
   cutType: 'Lump',
   orderNo: '0',
@@ -61,12 +63,34 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
     setForm({ ...EMPTY_FORM });
   };
 
+  const categoryOptions = useMemo<SelectOptionItem[]>(() => {
+    const list = (ctx?.categories ?? []).map((cat) => ({ value: cat.id, label: cat.name }));
+    if (form.categoryName && !list.some((o) => o.value === form.categoryId)) {
+      list.unshift({ value: form.categoryId || form.categoryName, label: form.categoryName });
+    }
+    return list;
+  }, [ctx, form.categoryId, form.categoryName]);
+
+  const handleCategoryChange = (val: string) => {
+    const matched = ctx?.categories.find((c) => c.id === val || c.name === val);
+    setForm((prev) => ({
+      ...prev,
+      categoryId: matched?.id ?? '',
+      categoryName: matched?.name ?? val,
+    }));
+  };
+
   const savedRows = useMemo<MasterRecordRow[]>(
     () =>
       (ctx?.cuts ?? []).map((c) => ({
         id: c.id,
         title: c.name,
-        badges: [`Unit: ${c.unit}`, `Type: ${c.cutType}`, `Order No: ${c.orderNo}`],
+        badges: [
+          c.categoryName ? `Category: ${c.categoryName}` : '',
+          `Unit: ${c.unit}`,
+          `Type: ${c.cutType}`,
+          `Order No: ${c.orderNo}`,
+        ],
         raw: c as unknown as Record<string, unknown>,
       })),
     [ctx],
@@ -78,6 +102,8 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
     setErrorMsg(null);
     setForm({
       name: c.name ?? '',
+      categoryId: c.categoryId ?? '',
+      categoryName: c.categoryName ?? '',
       unit: normalizeOptionMatch(c.unit ?? '', CUT_UNIT_OPTIONS, 'Mtr'),
       cutType: normalizeOptionMatch(c.cutType ?? '', CUT_TYPE_OPTIONS, 'Lump'),
       orderNo: String(c.orderNo ?? 0),
@@ -115,6 +141,8 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: form.name.trim(),
+          categoryId: form.categoryId || null,
+          categoryName: form.categoryName.trim() || null,
           unit: form.unit.trim(),
           cutType: form.cutType.trim(),
           orderNo: form.orderNo || 0,
@@ -216,8 +244,17 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
               label="Cut Name *"
               value={form.name}
               onChange={update('name')}
-              placeholder="e.g. 1.20 MTR"
+              placeholder="e.g. 1.20 or LUMP"
               highlight
+              className="sm:col-span-2"
+            />
+            <FormField
+              id="cut-category"
+              label="Category Master"
+              value={form.categoryId || form.categoryName}
+              onChange={handleCategoryChange}
+              optionItems={categoryOptions}
+              emptyOptionLabel="Select Category..."
               className="sm:col-span-2"
             />
             <FormField

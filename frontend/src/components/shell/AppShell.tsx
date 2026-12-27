@@ -92,7 +92,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenPalette={onOpenPalette}
         />
 
-        <main className="flex-1 min-h-0 p-2 sm:p-4 w-full flex flex-col overflow-y-auto">
+        <main className="flex-1 min-h-0 p-2 w-full flex flex-col overflow-visible lg:overflow-hidden">
           {children}
         </main>
       </div>

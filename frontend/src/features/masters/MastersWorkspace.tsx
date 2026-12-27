@@ -12,6 +12,7 @@ import {
   WorkspaceContextData,
 } from '../../lib/workspaceStore';
 import { AgentMasterWindow } from './AgentMasterWindow';
+import { CategoryMasterWindow } from './CategoryMasterWindow';
 import { CityMasterWindow } from './CityMasterWindow';
 import { CutMasterWindow } from './CutMasterWindow';
 import { ItemMasterWindow } from './ItemMasterWindow';
@@ -42,7 +43,8 @@ const MASTER_TABS: TabMeta[] = [
   { id: 'supplier', label: 'Supplier', icon: 'badge', endpoint: '/api/masters/suppliers', description: 'Mills/Suppliers linked to City, Agent & Transport' },
   { id: 'broker', label: 'Agent', icon: 'handshake', endpoint: '/api/masters/brokers', description: 'Agents, Sub Agents, Mill Agents & Salesmen' },
   { id: 'item', label: 'Item / Quality', icon: 'inventory_2', endpoint: '/api/masters/items', description: 'Fabrics, rate slabs, specs & images' },
-  { id: 'cut', label: 'Cut', icon: 'content_cut', endpoint: '/api/masters/cuts', description: 'Cut names, units, cut types & display order' },
+  { id: 'category', label: 'Category', icon: 'category', endpoint: '/api/masters/categories', description: 'Categories linked to Item Master & Cut Master' },
+  { id: 'cut', label: 'Cut', icon: 'content_cut', endpoint: '/api/masters/cuts', description: 'Cut names, categories, units, cut types & order' },
   { id: 'transport', label: 'Transport', icon: 'local_shipping', endpoint: '/api/masters/transports', description: 'Transporters linked to City & State Master' },
   { id: 'city', label: 'City', icon: 'location_city', endpoint: '/api/masters/cities', description: 'Cities linked to State Master with STD & PIN' },
   { id: 'state', label: 'State', icon: 'map', endpoint: '/api/masters/states', description: 'States, countries & GST state codes' },
@@ -120,6 +122,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       case 'party': return ctx.parties.length;
       case 'supplier': return ctx.suppliers.length;
       case 'item': return ctx.items.length;
+      case 'category': return ctx.categories.length;
       case 'cut': return ctx.cuts.length;
       case 'state': return ctx.states.length;
       case 'city': return ctx.citiesList.length;
@@ -413,6 +416,16 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
         {renderTabBar()}
         <div className="flex-1 min-h-0">
           <ItemMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
+        </div>
+      </div>
+    );
+  }
+  if (activeTab === 'category') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <CategoryMasterWindow onClose={onClose} onStatusToast={onStatusToast} />
         </div>
       </div>
     );

@@ -6,6 +6,7 @@ export type ScreenId =
   | 'supplier-master'
   | 'agent-master'
   | 'item-master'
+  | 'category-master'
   | 'cut-master'
   | 'transport-master'
   | 'city-master'
@@ -18,6 +19,7 @@ export type MasterTabId =
   | 'party'
   | 'supplier'
   | 'item'
+  | 'category'
   | 'cut'
   | 'city'
   | 'state'
@@ -40,6 +42,7 @@ export type F2FieldKind =
   | 'city'
   | 'state'
   | 'item'
+  | 'category'
   | 'cut'
   | 'unit'
   | 'paymentMode'
@@ -115,6 +118,12 @@ export const SCREEN_META: Record<
     subtitle: 'Manage fabric qualities, rate slabs, shrink/weight specs & images',
     icon: 'inventory_2',
     badge: 'Ctrl+D',
+  },
+  'category-master': {
+    title: 'Category Master',
+    subtitle: 'Manage item & cut categories (Group Name in Item Master)',
+    icon: 'category',
+    badge: 'Category',
   },
   'cut-master': {
     title: 'Cut Master',
@@ -216,6 +225,7 @@ export const MASTER_NAV_ITEMS: NavEntryItem[] = [
   { id: 'supp-master', label: 'Supplier Master', icon: 'badge', shortcut: 'Ctrl+B', category: 'Masters', targetScreen: 'supplier-master' },
   { id: 'agent-master', label: 'Agent Master', icon: 'handshake', category: 'Masters', targetScreen: 'agent-master' },
   { id: 'item-master', label: 'Item Master', icon: 'inventory_2', shortcut: 'Ctrl+D', category: 'Masters', targetScreen: 'item-master' },
+  { id: 'category-master', label: 'Category Master', icon: 'category', category: 'Masters', targetScreen: 'category-master' },
   { id: 'cut-master', label: 'Cut Master', icon: 'content_cut', category: 'Masters', targetScreen: 'cut-master' },
   { id: 'transport-master', label: 'Transport Master', icon: 'local_shipping', category: 'Masters', targetScreen: 'transport-master' },
   { id: 'city-master', label: 'City Master', icon: 'location_city', category: 'Masters', targetScreen: 'city-master' },

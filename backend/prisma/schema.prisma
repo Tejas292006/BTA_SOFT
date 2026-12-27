@@ -123,6 +123,7 @@ model Company {
   financialYears      FinancialYear[]
   users               User[]
   states              StateMaster[]
+  categories          CategoryMaster[]
   cities              City[]
   cuts                CutMaster[]
   units               UnitMaster[]
@@ -481,18 +482,36 @@ model City {
   @@unique([companyId, name])
 }
 
-model CutMaster {
-  id        String   @id @default(cuid())
-  companyId String
-  name      String
-  unit      String
-  cutType   String
-  orderNo   Int      @default(0)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model CategoryMaster {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cuts    CutMaster[]
+
+  @@unique([companyId, name])
+}
+
+model CutMaster {
+  id           String   @id @default(cuid())
+  companyId    String
+  name         String
+  categoryId   String?
+  categoryName String?
+  unit         String
+  cutType      String
+  orderNo      Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  categoryRef CategoryMaster? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([companyId, name])
 }
@@ -645,20 +664,25 @@ model FinishOffer {
 }
 
 model FinishOfferItem {
-  id         String   @id @default(cuid())
-  offerId    String
-  sno        Int
-  itemId     String?
-  itemName   String
-  cut        Decimal? @db.Decimal(10, 2)
-  shadeDet   String?
-  pcs        Decimal  @default(0) @db.Decimal(12, 2)
-  quantity   Decimal  @default(0) @db.Decimal(14, 2)
-  qtyType    String   @default("MTR")
-  rate       Decimal  @default(0) @db.Decimal(14, 4)
-  cancelQty  Decimal  @default(0) @db.Decimal(14, 2)
-  remark     String?
-  isCleared  Boolean  @default(false)
+  id           String   @id @default(cuid())
+  offerId      String
+  sno          Int
+  itemId       String?
+  itemName     String
+  categoryName String?
+  cut          Decimal? @db.Decimal(10, 2)
+  cutName      String?
+  shadeDet     String?
+  pcs          Decimal  @default(0) @db.Decimal(12, 2)
+  quantity     Decimal  @default(0) @db.Decimal(14, 2)
+  kgs          Decimal  @default(0) @db.Decimal(14, 2)
+  qtyType      String   @default("METER")
+  rate         Decimal  @default(0) @db.Decimal(14, 4)
+  rateOn       String   @default("METER")
+  amount       Decimal  @default(0) @db.Decimal(14, 2)
+  cancelQty    Decimal  @default(0) @db.Decimal(14, 2)
+  remark       String?
+  isCleared    Boolean  @default(false)
 
   offer        FinishOffer              @relation(fields: [offerId], references: [id], onDelete: Cascade)
   item         Item?                    @relation(fields: [itemId], references: [id], onDelete: SetNull)
@@ -709,6 +733,7 @@ model FinishSalesInvoice {
   remarks         String?
   totalPcs        Decimal        @default(0) @db.Decimal(12, 2)
   totalMeters     Decimal        @default(0) @db.Decimal(14, 2)
+  totalKgs        Decimal        @default(0) @db.Decimal(14, 2)
   grossAmount     Decimal        @default(0) @db.Decimal(14, 2)
   otherCommRem    String?
   otherCommAmt    Decimal        @default(0) @db.Decimal(14, 2)
@@ -750,15 +775,17 @@ model FinishSalesInvoiceItem {
   offerNo     String?
   suppOffNo   String?
   caseNo      String?
-  itemId      String?
-  itemName    String
-  descr       String?
-  bales       Decimal? @db.Decimal(10, 2)
-  cut         String?  // Supports numeric cut (e.g. "1.20") or "LUMP"
-  pcs         Decimal  @default(0) @db.Decimal(12, 2)
-  meters      Decimal  @default(0) @db.Decimal(14, 2)
-  rate        Decimal  @default(0) @db.Decimal(14, 4)
-  rateOn      String   @default("MTR")
+  itemId       String?
+  itemName     String
+  categoryName String?
+  descr        String?
+  bales        Decimal? @db.Decimal(10, 2)
+  cut          String?  // Supports numeric cut (e.g. "1.20") or "LUMP"
+  pcs          Decimal  @default(0) @db.Decimal(12, 2)
+  meters       Decimal  @default(0) @db.Decimal(14, 2)
+  kgs          Decimal  @default(0) @db.Decimal(14, 2)
+  rate         Decimal  @default(0) @db.Decimal(14, 4)
+  rateOn       String   @default("METER")
   cdPercent   Decimal  @default(0) @db.Decimal(5, 2)
   amount      Decimal  @default(0) @db.Decimal(14, 2)
 

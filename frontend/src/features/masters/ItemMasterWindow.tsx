@@ -89,12 +89,15 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
   };
 
   const groupOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = ITEM_GROUP_OPTIONS.map((g) => ({ value: g, label: g }));
-    if (form.groupName && !list.some((o) => o.value === form.groupName)) {
-      list.unshift({ value: form.groupName, label: form.groupName });
+    const names = new Set<string>(ITEM_GROUP_OPTIONS);
+    for (const cat of ctx?.categories ?? []) {
+      names.add(cat.name);
     }
-    return list;
-  }, [form.groupName]);
+    if (form.groupName) names.add(form.groupName);
+    return Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map((g) => ({ value: g, label: g }));
+  }, [ctx, form.groupName]);
 
   const millOptions = useMemo<SelectOptionItem[]>(() => {
     const names = new Set<string>();
@@ -310,7 +313,7 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
             />
             <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
               <FormField id="im-name" label="Item Name *" value={form.name} onChange={update('name')} highlight className="col-span-2" />
-              <FormField id="im-group" label="Group Name *" value={form.groupName} onChange={update('groupName')} optionItems={groupOptions} emptyOptionLabel="Select Group..." />
+              <FormField id="im-group" label="Category (Group Name) *" value={form.groupName} onChange={update('groupName')} optionItems={groupOptions} emptyOptionLabel="Select Category..." />
               <div className="flex flex-col gap-1 min-w-0">
                 {addingMill ? (
                   <>

@@ -8,8 +8,15 @@ import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/Works
 import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
+  computeAmountByRateOn,
+  computeMetersFromCutPcs,
+  filterCutsByCategory,
+  filterItemsBySupplier,
+} from '../../lib/calcUtils';
+import {
   applyCreatedMasterToCache,
   BrokerOption,
+  CutOption,
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
@@ -39,11 +46,13 @@ interface InvoiceItemRow {
   suppOffN: string;
   caseNo: string;
   itemName: string;
+  categoryName: string;
   descr: string;
   bales: string;
   cut: string;
   pcs: string;
   meters: string;
+  kgs: string;
   rate: string;
   rtOn: string;
   cdPercent: string;
@@ -67,7 +76,7 @@ interface FinishSalesInvoiceWindowProps {
   onStatusToast: (message: string) => void;
 }
 
-const createEmptyItemRow = (index: number, defaultUnit = ''): InvoiceItemRow => ({
+const createEmptyItemRow = (index: number, defaultUnit = 'METER'): InvoiceItemRow => ({
   id: `inv-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
   offerItemId: undefined,
@@ -75,13 +84,15 @@ const createEmptyItemRow = (index: number, defaultUnit = ''): InvoiceItemRow => 
   suppOffN: '',
   caseNo: '',
   itemName: '',
+  categoryName: '',
   descr: '',
   bales: '',
   cut: '',
   pcs: '',
   meters: '',
+  kgs: '',
   rate: '',
-  rtOn: defaultUnit,
+  rtOn: defaultUnit || 'METER',
   cdPercent: '',
   amount: '',
   forceComplete: 'NO',
@@ -127,6 +138,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [transports, setTransports] = useState<TransportOption[]>(() => initialCache?.transports ?? []);
   const [brokers, setBrokers] = useState<BrokerOption[]>(() => initialCache?.brokers ?? []);
   const [itemsMaster, setItemsMaster] = useState<ItemOption[]>(() => initialCache?.items ?? []);
+  const [cutsMaster, setCutsMaster] = useState<CutOption[]>(() => initialCache?.cuts ?? []);
   const [unitsMaster, setUnitsMaster] = useState<UnitOption[]>(() => initialCache?.units ?? []);
   const [paymentModesMaster, setPaymentModesMaster] = useState<PaymentModeOption[]>(
     () => initialCache?.paymentModes ?? [],
@@ -346,6 +358,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         setTransports(data.transports);
         setBrokers(data.brokers);
         setItemsMaster(data.items);
+        setCutsMaster(data.cuts);
         setUnitsMaster(data.units);
         setPaymentModesMaster(data.paymentModes);
         setSampleTypesMaster(data.sampleTypes);
@@ -384,6 +397,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         setTransports(data.transports);
         setBrokers(data.brokers);
         setItemsMaster(data.items);
+        setCutsMaster(data.cuts);
         setUnitsMaster(data.units);
         setPaymentModesMaster(data.paymentModes);
         setSampleTypesMaster(data.sampleTypes);
@@ -457,14 +471,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     [transports],
   );
 
-  const agentSelectOptions = useMemo<SelectOptionItem[]>(
-    () =>
-      brokers
-        .filter((b) => b.role === 'AGENT')
-        .map((b) => ({ value: b.id, label: b.city ? `${b.name} (${b.city})` : b.name })),
-    [brokers],
-  );
-
   const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
@@ -480,14 +486,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     () =>
       brokers
         .filter((b) => b.role === 'SUPP_AGENT')
-        .map((b) => ({ value: b.id, label: b.name })),
-    [brokers],
-  );
-
-  const salesManSelectOptions = useMemo<SelectOptionItem[]>(
-    () =>
-      brokers
-        .filter((b) => b.role === 'SALESMAN')
         .map((b) => ({ value: b.id, label: b.name })),
     [brokers],
   );
@@ -522,9 +520,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     return cities;
   }, [cities, form.despatch]);
 
+  const selectedSupplierName = useMemo(
+    () => suppliers.find((s) => s.id === form.supplierId)?.name,
+    [suppliers, form.supplierId],
+  );
+
   const itemSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const filtered = filterItemsBySupplier(itemsMaster, selectedSupplierName);
     const map = new Map<string, SelectOptionItem>();
-    for (const it of itemsMaster) {
+    for (const it of filtered) {
       map.set(it.name, { value: it.name, label: it.name });
     }
     for (const r of items) {
@@ -533,12 +537,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       }
     }
     return Array.from(map.values());
-  }, [itemsMaster, items]);
+  }, [itemsMaster, selectedSupplierName, items]);
 
   const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
     const map = new Map<string, SelectOptionItem>();
     for (const u of unitsMaster) {
-      map.set(u.code, { value: u.code, label: `${u.code} (${u.name})` });
+      map.set(u.code, { value: u.code, label: u.code });
+    }
+    for (const fallback of ['METER', 'PIECE', 'KG']) {
+      if (!map.has(fallback)) map.set(fallback, { value: fallback, label: fallback });
     }
     for (const r of items) {
       if (r.rtOn && !map.has(r.rtOn)) {
@@ -563,35 +570,47 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const itemColumns = useMemo<TableColumn<InvoiceItemRow>[]>(
     () => [
-      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
-      { key: 'offerNo', header: 'Offer No', widthClass: 'w-20', tabular: true },
-      { key: 'suppOffN', header: 'Supp Off', widthClass: 'w-20', tabular: true },
-      { key: 'caseNo', header: 'Case No', widthClass: 'w-20', tabular: true },
+      { key: 'sno', header: '#', widthClass: 'w-8', readOnly: true, tabular: true },
+      { key: 'offerNo', header: 'Off#', widthClass: 'w-12', tabular: true },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[190px]',
+        widthClass: 'w-[15%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: 'Select Item...',
+        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier first',
       },
-      { key: 'descr', header: 'Descr.', widthClass: 'w-28' },
-      { key: 'bales', header: 'Bales', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'cut', header: 'Cut', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'meters', header: 'Meters', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'rate', header: 'Rate', widthClass: 'w-24', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'categoryName', header: 'Category', widthClass: 'w-[9%]', readOnly: true },
+      { key: 'bales', header: 'Bales', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
+      {
+        key: 'cut',
+        header: 'Cut',
+        widthClass: 'w-[9%]',
+        emptyOptionLabel: 'Cut...',
+        getOptionItems: (row) => {
+          const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
+          const list = filtered.map((c) => ({ value: c.name, label: c.name }));
+          if (row.cut && !list.some((o) => o.value === row.cut)) {
+            list.unshift({ value: row.cut, label: row.cut });
+          }
+          return list;
+        },
+      },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'meters', header: 'Mtr', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'kgs', header: 'Kg', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rtOn',
         header: 'RtOn',
-        widthClass: 'w-32',
+        widthClass: 'w-[9%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'cdPercent', header: 'CD%', widthClass: 'w-20', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'amount', header: 'Amount', widthClass: 'w-28', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'forceComplete', header: 'Force Comp.', widthClass: 'w-28', options: ['NO', 'YES'] },
+      { key: 'rate', header: 'Rate', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'cdPercent', header: 'CD%', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'amount', header: 'Amount', widthClass: 'w-20', align: 'right', tabular: true, readOnly: true },
+      { key: 'forceComplete', header: 'Close', widthClass: 'w-14', options: ['NO', 'YES'] },
     ],
-    [itemSelectOptions, unitSelectOptions],
+    [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
   );
 
   const sundryColumns = useMemo<TableColumn<SundryRow>[]>(
@@ -741,13 +760,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       suppOffN: offerItem.suppOfferNo,
       caseNo: offerItem.caseIdNo,
       itemName: offerItem.itemName,
+      categoryName: (offerItem as PendingOfferItemDto & { categoryName?: string }).categoryName ?? '',
       descr: offerItem.shadeDet || offerItem.remark || '',
       bales: '',
       cut: offerItem.cut !== null ? String(offerItem.cut) : '',
       pcs: pcsStr,
       meters: metersStr,
+      kgs: String((offerItem as PendingOfferItemDto & { kgs?: number }).kgs ?? ''),
       rate: String(offerItem.rate),
-      rtOn: offerItem.qtyType || defaults.unitCode,
+      rtOn: offerItem.qtyType || defaults.unitCode || 'METER',
       cdPercent: '0',
       amount: amountStr,
       forceComplete: 'NO',
@@ -870,34 +891,46 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         if (key === 'itemName' && value) {
           const matched = itemsMaster.find((it) => it.name === value);
           if (matched) {
+            updated.categoryName = matched.groupName || matched.category || '';
             if (matched.defaultCut !== null && !updated.cut) {
               updated.cut = String(matched.defaultCut);
             }
             if (matched.defaultRate > 0 && !updated.rate) {
               updated.rate = String(matched.defaultRate);
             }
-            if (
-              matched.defaultRateOn &&
-              unitsMaster.some((u) => u.code === matched.defaultRateOn)
-            ) {
+            if (matched.defaultRateOn) {
               updated.rtOn = matched.defaultRateOn;
             }
+            const allowedCuts = filterCutsByCategory(cutsMaster, updated.categoryName);
+            if (updated.cut && allowedCuts.length > 0 && !allowedCuts.some((c) => c.name === updated.cut)) {
+              updated.cut = '';
+            }
+          }
+        }
+        if (key === 'cut' || key === 'pcs') {
+          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
+          if (calcMeters !== null) {
+            updated.meters = calcMeters;
           }
         }
         if (
           key === 'itemName' ||
+          key === 'cut' ||
           key === 'pcs' ||
           key === 'meters' ||
+          key === 'kgs' ||
           key === 'rate' ||
           key === 'rtOn' ||
           key === 'cdPercent'
         ) {
-          const qty = updated.rtOn === 'PCS' ? parseFloat(updated.pcs) || 0 : parseFloat(updated.meters) || 0;
           const rate = parseFloat(updated.rate) || 0;
+          const pcs = parseFloat(updated.pcs) || 0;
+          const meters = parseFloat(updated.meters) || 0;
+          const kgs = parseFloat(updated.kgs) || 0;
           const cd = parseFloat(updated.cdPercent) || 0;
-          const raw = qty * rate * (1 - cd / 100);
-          if (qty > 0 && rate > 0) {
-            updated.amount = raw.toFixed(2);
+          const amt = computeAmountByRateOn(updated.rtOn, rate, pcs, meters, kgs, cd);
+          if (amt > 0) {
+            updated.amount = amt.toFixed(2);
           } else if (key !== 'itemName') {
             updated.amount = '';
           }
@@ -982,13 +1015,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         suppOffN: item.suppOffNo ?? '',
         caseNo: item.caseNo ?? '',
         itemName: item.itemName,
+        categoryName: (item as typeof item & { categoryName?: string | null }).categoryName ?? '',
         descr: item.descr ?? '',
         bales: item.bales !== null && item.bales !== undefined ? String(item.bales) : '',
         cut: item.cut ?? '',
         pcs: String(item.pcs),
         meters: String(item.meters),
+        kgs: String((item as typeof item & { kgs?: string | number | null }).kgs ?? ''),
         rate: String(item.rate),
-        rtOn: item.rateOn || defaults.unitCode,
+        rtOn: item.rateOn || defaults.unitCode || 'METER',
         cdPercent: String(item.cdPercent),
         amount: String(item.amount),
         forceComplete: item.offerItem?.isCleared ? 'YES' : 'NO',
@@ -1262,16 +1297,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               className="sm:col-span-2"
             />
             <FormField
-              id="inv-agent"
-              label="Agent Name (F2)"
-              value={form.agentId}
-              onChange={updateField('agentId')}
-              optionItems={agentSelectOptions}
-              emptyOptionLabel="Select Agent..."
-              onKeyDown={openF2OnKey('agent')}
-              hintTitle="Press F2 to open Agent Master"
-            />
-            <FormField
               id="inv-supp-agent"
               label="Supp Agent (F2)"
               value={form.suppAgentId}
@@ -1280,6 +1305,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Supp Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
               hintTitle="Press F2 to open Agent Master"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
@@ -1388,16 +1414,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Sub Agent..."
               onKeyDown={openF2OnKey('subAgent')}
               hintTitle="Press F2 to open Agent Master"
-            />
-            <FormField
-              id="inv-salesman"
-              label="Sales Man (F2)"
-              value={form.salesManId}
-              onChange={updateField('salesManId')}
-              optionItems={salesManSelectOptions}
-              emptyOptionLabel="Select Sales Man..."
-              onKeyDown={openF2OnKey('salesMan')}
-              hintTitle="Press F2 to open Agent Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="inv-remarks"

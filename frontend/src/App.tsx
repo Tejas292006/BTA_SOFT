@@ -6,6 +6,7 @@ import { FinishSalesInvoiceWindow } from './features/finish-sales-invoice/Finish
 import { GoodsReturnAdviseWindow } from './features/goods-return-advise/GoodsReturnAdviseWindow';
 import { DashboardWorkspace } from './features/home/DashboardWorkspace';
 import { AgentMasterWindow } from './features/masters/AgentMasterWindow';
+import { CategoryMasterWindow } from './features/masters/CategoryMasterWindow';
 import { CityMasterWindow } from './features/masters/CityMasterWindow';
 import { CutMasterWindow } from './features/masters/CutMasterWindow';
 import { ItemMasterWindow } from './features/masters/ItemMasterWindow';
@@ -47,6 +48,8 @@ function resolveF2Target(fieldKind: F2FieldKind): {
       return { screen: 'agent-master', defaultAgentFor: 'SALESMAN' };
     case 'item':
       return { screen: 'item-master' };
+    case 'category':
+      return { screen: 'category-master' };
     case 'cut':
       return { screen: 'cut-master' };
     case 'transport':
@@ -181,6 +184,13 @@ export const App: React.FC = () => {
             onClose={options.onClose}
             onStatusToast={handleStatusToast}
             onRecordSaved={options.onRecordSaved}
+          />
+        );
+      case 'category-master':
+        return (
+          <CategoryMasterWindow
+            onClose={options.onClose}
+            onStatusToast={handleStatusToast}
           />
         );
       case 'cut-master':
