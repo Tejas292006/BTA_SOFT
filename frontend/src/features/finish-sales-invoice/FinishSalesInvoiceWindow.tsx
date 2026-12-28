@@ -1443,10 +1443,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       />
 
       {/* Full-Width Invoice Line Items Table */}
-      <Card className="flex-1 min-h-0 flex flex-col">
+      <Card className="flex-1 min-h-[150px] flex flex-col overflow-hidden">
         <CardHeader
           title="Invoice Line Items"
-          subtitle="Items & Units loaded from database masters; amounts auto-calculate"
           icon="inventory"
           action={
             <div className="flex items-center gap-3">
@@ -1455,7 +1454,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                   Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Meters: <strong className="font-mono text-slate-900">{totals.meters}</strong>
+                  Mtr: <strong className="font-mono text-slate-900">{totals.meters}</strong>
                 </span>
                 <span className="text-slate-500">
                   Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
@@ -1505,10 +1504,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
       {/* Compact Full-Width Bottom Row: Sundry Charges & Bill Summary */}
       <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-        <Card className="xl:col-span-8 flex flex-col min-h-0">
+        <Card className="xl:col-span-8 flex flex-col min-h-0 overflow-hidden">
           <CardHeader
             title="Sundry Charges & Discounts"
-            subtitle="Loaded from Sundry Master"
             icon="tune"
             action={
               <Button
@@ -1537,7 +1535,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </Button>
             }
           />
-          <div className="max-h-[120px] overflow-auto">
+          <div className="max-h-[96px] overflow-auto">
             <DataTable
               columns={sundryColumns}
               rows={sundryRows}
@@ -1568,7 +1566,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
         <Card className="xl:col-span-4 flex flex-col justify-between">
           <CardHeader title="Bill Summary" icon="calculate" />
-          <div className="p-2 space-y-1.5">
+          <div className="p-1.5 space-y-1">
             <div className="grid grid-cols-2 gap-1.5">
               <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
               <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
@@ -1589,9 +1587,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             </div>
 
-            <div className="rounded-lg bg-brand-50 border border-brand-200 px-2.5 py-1.5 flex items-center justify-between">
+            <div className="rounded-lg bg-brand-50 border border-brand-200 px-2.5 py-1 flex items-center justify-between">
               <span className="font-display text-xs font-bold text-brand-900">Net Amount</span>
-              <span className="font-mono text-base font-bold text-brand-700">₹{totals.net}</span>
+              <span className="font-mono text-sm font-bold text-brand-700">₹{totals.net}</span>
             </div>
           </div>
         </Card>

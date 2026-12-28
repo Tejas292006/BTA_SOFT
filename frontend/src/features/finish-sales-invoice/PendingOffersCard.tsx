@@ -90,9 +90,8 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       <Card className="shrink-0">
         <CardHeader
           title="Finish Offer Orders"
-          subtitle="Select both Party Name and Supplier Name to load pending Finish Offer orders"
           icon="local_offer"
-          action={<Badge tone="neutral">Waiting for Party & Supplier</Badge>}
+          action={<Badge tone="neutral">Select Party & Supplier</Badge>}
         />
       </Card>
     );
@@ -127,10 +126,9 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   const visibleCompleted = completedItems.filter(matchesSearch);
 
   return (
-    <Card className="flex flex-col shrink-0">
+    <Card className="flex flex-col shrink-0 overflow-hidden">
       <CardHeader
         title="Finish Offer Orders"
-        subtitle="Select pending orders to bill (partial qty keeps remaining balance; Force Complete closes the order)"
         icon="local_offer"
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +179,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
           </span>
         </div>
       ) : (
-        <div className="overflow-auto max-h-[120px]">
+        <div className="overflow-auto max-h-[104px]">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50">
               <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">

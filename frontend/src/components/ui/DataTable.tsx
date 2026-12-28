@@ -35,7 +35,7 @@ export function DataTable<T extends { id: string }>({
   onDeleteRow,
 }: DataTableProps<T>) {
   return (
-    <div className="flex-1 min-h-0 overflow-visible">
+    <div className="flex-1 min-h-0 overflow-auto">
       <table className="w-full border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-slate-50">
           <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-600">

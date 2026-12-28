@@ -315,12 +315,10 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const totals = useMemo(() => {
     const totalPcs = rows.reduce((sum, r) => sum + (parseFloat(r.pcs) || 0), 0);
     const totalQty = rows.reduce((sum, r) => sum + (parseFloat(r.quantity) || 0), 0);
-    const totalKgs = rows.reduce((sum, r) => sum + (parseFloat(r.kgs) || 0), 0);
     const totalAmt = rows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
     return {
       pcs: totalPcs.toFixed(2),
       qty: totalQty.toFixed(2),
-      kgs: totalKgs.toFixed(2),
       amount: totalAmt.toFixed(2),
     };
   }, [rows]);
@@ -427,7 +425,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'w-[18%]',
+        widthClass: 'w-[20%]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier first',
       },
@@ -447,19 +445,18 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         },
       },
       { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Meters', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'kgs', header: 'Kg', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'quantity', header: 'Quantity', widthClass: 'w-[9%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rateOn',
-        header: 'Rate On',
+        header: 'Qty Type',
         widthClass: 'w-[9%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'amount', header: 'Amount', widthClass: 'w-[9%]', align: 'right', tabular: true, readOnly: true },
-      { key: 'remark', header: 'Remark', widthClass: 'w-[7%]' },
+      { key: 'remark', header: 'Remark', widthClass: 'w-[9%]' },
     ],
     [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
   );
@@ -563,16 +560,14 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           key === 'cut' ||
           key === 'pcs' ||
           key === 'quantity' ||
-          key === 'kgs' ||
           key === 'rateOn' ||
           key === 'rate'
         ) {
           const rate = parseFloat(updated.rate) || 0;
           const pcs = parseFloat(updated.pcs) || 0;
-          const meters = parseFloat(updated.quantity) || 0;
-          const kgs = parseFloat(updated.kgs) || 0;
+          const qty = parseFloat(updated.quantity) || 0;
           updated.amount =
-            rate > 0 ? computeAmountByRateOn(updated.rateOn, rate, pcs, meters, kgs).toFixed(2) : '';
+            rate > 0 ? computeAmountByRateOn(updated.rateOn, rate, pcs, qty, qty).toFixed(2) : '';
         }
         return updated;
       }),
@@ -985,10 +980,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       </div>
 
       {/* Item Entry Table */}
-      <Card className="flex-1 min-h-0 flex flex-col">
+      <Card className="flex-1 min-h-[160px] flex flex-col overflow-hidden">
         <CardHeader
           title="Offer Line Items"
-          subtitle="Items and Units strictly loaded from Item Master & Unit Master"
           icon="table_rows"
           action={
             <div className="flex items-center gap-3">
@@ -997,10 +991,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
                   Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Mtr: <strong className="font-mono text-slate-900">{totals.qty}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Kg: <strong className="font-mono text-slate-900">{totals.kgs}</strong>
+                  Qty: <strong className="font-mono text-slate-900">{totals.qty}</strong>
                 </span>
                 <span className="text-slate-500">
                   Amt: <strong className="font-mono text-brand-700">₹{totals.amount}</strong>
