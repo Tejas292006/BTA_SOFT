@@ -107,7 +107,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white px-1 text-xs text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white pl-1 pr-0.5 text-[11px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>

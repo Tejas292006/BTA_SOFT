@@ -45,7 +45,9 @@ export const FormField: React.FC<FormFieldProps> = ({
   onKeyDown,
   hintTitle,
 }) => {
-  const baseInput = `w-full h-7 rounded-md border text-xs leading-tight px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
+  const baseInput = `w-full h-7 rounded-md border leading-tight transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
+    type === 'date' ? 'px-1.5 text-[11px]' : 'px-2 text-xs'
+  } ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
     readOnly
@@ -88,7 +90,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             title={effectiveTitle}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
-            className={`${baseInput} flex-1 min-w-0 pr-6`}
+            className={`${baseInput} flex-1 min-w-0 pl-1.5 pr-4`}
           >
             {emptyOptionLabel !== undefined && (
               <option value="">{emptyOptionLabel}</option>

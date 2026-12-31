@@ -24,11 +24,16 @@ export interface PendingOfferItemDto {
   salesManName: string;
   sno: number;
   itemName: string;
+  categoryName?: string;
   cut: number | null;
+  cutName?: string;
   shadeDet: string;
   pcs: number;
+  kgs?: number;
   qtyType: string;
+  rateOn?: string;
   rate: number;
+  amount?: number;
   remark: string;
   isCleared: boolean;
   orderedQty: number;
@@ -245,7 +250,9 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                       <div className="font-medium text-slate-900">{item.itemName}</div>
                       <div className="text-[11px] text-slate-500">
                         {[
-                          item.cut !== null ? `Cut: ${item.cut}` : null,
+                          item.cutName || (item.cut !== null ? String(item.cut) : null)
+                            ? `Cut: ${item.cutName || item.cut}`
+                            : null,
                           item.shadeDet ? `Shade: ${item.shadeDet}` : null,
                         ]
                           .filter(Boolean)

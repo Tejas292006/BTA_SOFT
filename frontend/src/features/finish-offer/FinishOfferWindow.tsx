@@ -44,9 +44,10 @@ interface FinishOfferRow {
   shadeDet: string;
   pcs: string;
   quantity: string;
+  qtyType: string;
   kgs: string;
-  rateOn: string;
   rate: string;
+  rateOn: string;
   amount: string;
   remark: string;
 }
@@ -58,6 +59,14 @@ interface FinishOfferWindowProps {
 
 const DEFAULT_TERMS = ['', '', '', ''];
 
+const QTY_TYPE_OPTIONS: SelectOptionItem[] = [
+  { value: 'PCS', label: 'Pcs' },
+  { value: 'KG', label: 'Kg' },
+  { value: 'METER', label: 'Meter' },
+  { value: 'BALE', label: 'Bale' },
+  { value: 'BEAM', label: 'Beam' },
+];
+
 const createEmptyRow = (index: number, defaultUnit = 'METER'): FinishOfferRow => ({
   id: `offer-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
@@ -67,9 +76,10 @@ const createEmptyRow = (index: number, defaultUnit = 'METER'): FinishOfferRow =>
   shadeDet: '',
   pcs: '',
   quantity: '',
+  qtyType: defaultUnit || 'METER',
   kgs: '',
-  rateOn: defaultUnit || 'METER',
   rate: '',
+  rateOn: defaultUnit || 'METER',
   amount: '',
   remark: '',
 });
@@ -315,11 +325,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const totals = useMemo(() => {
     const totalPcs = rows.reduce((sum, r) => sum + (parseFloat(r.pcs) || 0), 0);
     const totalQty = rows.reduce((sum, r) => sum + (parseFloat(r.quantity) || 0), 0);
-    const totalAmt = rows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
     return {
       pcs: totalPcs.toFixed(2),
       qty: totalQty.toFixed(2),
-      amount: totalAmt.toFixed(2),
     };
   }, [rows]);
 
@@ -401,7 +409,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     for (const u of unitsMaster) {
       map.set(u.code, { value: u.code, label: u.code });
     }
-    for (const fallback of ['METER', 'PIECE', 'KG']) {
+    for (const fallback of ['METER', 'PIECE', 'KG', 'BALE', 'BEAM']) {
       if (!map.has(fallback)) map.set(fallback, { value: fallback, label: fallback });
     }
     for (const r of rows) {
@@ -411,6 +419,19 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     }
     return Array.from(map.values());
   }, [unitsMaster, rows]);
+
+  const qtyTypeSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const map = new Map<string, SelectOptionItem>();
+    for (const opt of QTY_TYPE_OPTIONS) {
+      map.set(opt.value, opt);
+    }
+    for (const r of rows) {
+      if (r.qtyType && !map.has(r.qtyType.toUpperCase())) {
+        map.set(r.qtyType.toUpperCase(), { value: r.qtyType, label: r.qtyType });
+      }
+    }
+    return Array.from(map.values());
+  }, [rows]);
 
   const narrationSelectOptions = useMemo<SelectOptionItem[]>(() => {
     const filtered = narrationsMaster.filter(
@@ -425,7 +446,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'w-[20%]',
+        widthClass: 'w-[19%]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier first',
       },
@@ -448,17 +469,23 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       { key: 'pcs', header: 'Pcs', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0' },
       { key: 'quantity', header: 'Quantity', widthClass: 'w-[9%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
-        key: 'rateOn',
+        key: 'qtyType',
         header: 'Qty Type',
         widthClass: 'w-[9%]',
+        optionItems: qtyTypeSelectOptions,
+        emptyOptionLabel: 'Type...',
+      },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      {
+        key: 'rateOn',
+        header: 'Rate On',
+        widthClass: 'w-[10%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'amount', header: 'Amount', widthClass: 'w-[9%]', align: 'right', tabular: true, readOnly: true },
       { key: 'remark', header: 'Remark', widthClass: 'w-[9%]' },
     ],
-    [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
+    [itemSelectOptions, unitSelectOptions, qtyTypeSelectOptions, cutsMaster, selectedSupplierName],
   );
 
   const updateField = (key: keyof typeof form) => (value: string) => {
@@ -555,11 +582,15 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             updated.quantity = calcMeters;
           }
         }
+        if (key === 'qtyType' && value) {
+          updated.rateOn = value;
+        }
         if (
           key === 'itemName' ||
           key === 'cut' ||
           key === 'pcs' ||
           key === 'quantity' ||
+          key === 'qtyType' ||
           key === 'rateOn' ||
           key === 'rate'
         ) {
@@ -617,7 +648,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         const pcs = String(item.pcs ?? '');
         const quantity = String(item.quantity ?? '');
         const kgs = String(itObj.kgs ?? '0');
-        const rateOn = itObj.rateOn || item.qtyType || defaults.unitCode || 'METER';
+        const qtyType = item.qtyType || defaults.unitCode || 'METER';
+        const rateOn = itObj.rateOn || qtyType;
         const rate = String(item.rate ?? '');
         const amount =
           itObj.amount !== undefined && itObj.amount !== null
@@ -638,9 +670,10 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           shadeDet: item.shadeDet ?? '',
           pcs,
           quantity,
+          qtyType,
           kgs,
-          rateOn,
           rate,
+          rateOn,
           amount,
           remark: item.remark ?? '',
         };
@@ -705,7 +738,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           items: rows.map((r) => ({
             ...r,
             cutName: r.cut,
-            qtyType: r.rateOn,
+            qtyType: r.qtyType || r.rateOn,
+            rateOn: r.rateOn || r.qtyType,
           })),
           terms,
         }),
@@ -992,9 +1026,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
                 </span>
                 <span className="text-slate-500">
                   Qty: <strong className="font-mono text-slate-900">{totals.qty}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Amt: <strong className="font-mono text-brand-700">₹{totals.amount}</strong>
                 </span>
               </div>
               <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>

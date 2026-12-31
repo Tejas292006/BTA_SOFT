@@ -268,28 +268,32 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [completedOfferItems, setCompletedOfferItems] = useState<PendingOfferItemDto[]>([]);
   const [isLoadingPendingOffers, setIsLoadingPendingOffers] = useState(false);
 
-  const [form, setForm] = useState(() => ({
-    entryNo: String(initialCache?.nextInvoiceEntryNo ?? 1),
-    billDate: initialCache?.serverDate ?? getLocalTodayIso(),
-    suppBillNo: '',
-    partyId: '',
-    supplierId: '',
-    agentId: initialCache?.defaults.agentId ?? '',
-    suppAgentId: '',
-    despatch: initialCache?.defaults.despatch ?? '',
-    transportId: initialCache?.defaults.transportId ?? '',
-    lrNo: '',
-    lrDate: '',
-    lrThrough: '',
-    totalBales: '0',
-    pymtMode: initialCache?.defaults.paymentMode ?? '',
-    sideDays: '0',
-    sampleType: '',
-    rcptDate: '',
-    remarks: '',
-    subAgentId: initialCache?.defaults.subAgentId ?? '',
-    salesManId: '',
-  }));
+  const [form, setForm] = useState(() => {
+    const initialDate = initialCache?.serverDate ?? getLocalTodayIso();
+    return {
+      entryNo: String(initialCache?.nextInvoiceEntryNo ?? 1),
+      billDate: initialDate,
+      suppBillNo: '',
+      partyId: '',
+      supplierId: '',
+      agentId: initialCache?.defaults.agentId ?? '',
+      suppAgentId: '',
+      despatch: initialCache?.defaults.despatch ?? '',
+      transportId: initialCache?.defaults.transportId ?? '',
+      lrNo: '',
+      lrDate: initialDate,
+      lrThrough: '',
+      totalBales: '0',
+      pymtMode: initialCache?.defaults.paymentMode ?? '',
+      sideDays: '0',
+      sampleType: '',
+      rcptDate: '',
+      remarks: '',
+      subAgentId: initialCache?.defaults.subAgentId ?? '',
+      salesManId: '',
+    };
+  });
+  const [lrDateTouched, setLrDateTouched] = useState(false);
 
   const [items, setItems] = useState<InvoiceItemRow[]>(() => [
     createEmptyItemRow(1, initialCache?.defaults.unitCode ?? ''),
@@ -313,6 +317,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       const nextSundries = buildDefaultSundryRows(latestSundryMasters);
       setEditingInvoiceId(null);
       setErrorMessage(null);
+      setLrDateTouched(false);
       setForm({
         entryNo: String(nextEntryNo),
         billDate,
@@ -324,7 +329,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         despatch: resolvedDefaults.despatch,
         transportId: resolvedDefaults.transportId,
         lrNo: '',
-        lrDate: '',
+        lrDate: billDate,
         lrThrough: '',
         totalBales: '0',
         pymtMode: resolvedDefaults.paymentMode,
@@ -441,6 +446,19 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   }, [form.partyId, form.supplierId, editingInvoiceId, fetchPendingOffersForSelection]);
 
   const updateField = (key: keyof typeof form) => (value: string) => {
+    if (key === 'lrDate') {
+      setLrDateTouched(true);
+      setForm((prev) => ({ ...prev, lrDate: value }));
+      return;
+    }
+    if (key === 'billDate') {
+      setForm((prev) => ({
+        ...prev,
+        billDate: value,
+        lrDate: lrDateTouched ? prev.lrDate : value,
+      }));
+      return;
+    }
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -572,14 +590,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     () => [
       { key: 'sno', header: '#', widthClass: 'w-8', readOnly: true, tabular: true },
       { key: 'offerNo', header: 'Off#', widthClass: 'w-12', tabular: true },
+      { key: 'caseNo', header: 'Case No', widthClass: 'w-16', placeholder: 'Case' },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'w-[15%]',
+        widthClass: 'w-[14%]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier first',
       },
-      { key: 'categoryName', header: 'Category', widthClass: 'w-[9%]', readOnly: true },
+      { key: 'categoryName', header: 'Category', widthClass: 'w-[8%]', readOnly: true },
       { key: 'bales', header: 'Bales', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
       {
         key: 'cut',
@@ -596,16 +615,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         },
       },
       { key: 'pcs', header: 'Pcs', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'meters', header: 'Mtr', widthClass: 'w-16', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'meters', header: 'Mtr', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'kgs', header: 'Kg', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rtOn',
-        header: 'RtOn',
+        header: 'Rate On',
         widthClass: 'w-[9%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'cdPercent', header: 'CD%', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
       { key: 'amount', header: 'Amount', widthClass: 'w-20', align: 'right', tabular: true, readOnly: true },
       { key: 'forceComplete', header: 'Close', widthClass: 'w-14', options: ['NO', 'YES'] },
@@ -763,7 +782,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       categoryName: (offerItem as PendingOfferItemDto & { categoryName?: string }).categoryName ?? '',
       descr: offerItem.shadeDet || offerItem.remark || '',
       bales: '',
-      cut: offerItem.cut !== null ? String(offerItem.cut) : '',
+      cut: offerItem.cutName || (offerItem.cut !== null ? String(offerItem.cut) : ''),
       pcs: pcsStr,
       meters: metersStr,
       kgs: String((offerItem as PendingOfferItemDto & { kgs?: number }).kgs ?? ''),
@@ -983,6 +1002,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const handleLoadSavedInvoice = (inv: SavedInvoiceDto) => {
     setEditingInvoiceId(inv.id);
     setErrorMessage(null);
+    setLrDateTouched(true);
     setForm({
       entryNo: String(inv.entryNo),
       billDate: inv.billDate.slice(0, 10),
@@ -1072,6 +1092,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
+    }
+
+    const seenCases = new Set<string>();
+    for (const row of items) {
+      const c = row.caseNo.trim();
+      if (!c) continue;
+      const upper = c.toUpperCase();
+      if (seenCases.has(upper)) {
+        const msg = `Duplicate Case No. "${c}" in Invoice Line Items. Each item must have a unique Case No.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      seenCases.add(upper);
     }
 
     setIsSaving(true);
@@ -1255,6 +1289,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               highlight
               tabular
               readOnly
+              className="col-span-2"
             />
             <FormField
               id="inv-date"
@@ -1262,13 +1297,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               type="date"
               value={form.billDate}
               onChange={updateField('billDate')}
-              tabular
-            />
-            <FormField
-              id="inv-supp-bill"
-              label="Supp. Bill No."
-              value={form.suppBillNo}
-              onChange={updateField('suppBillNo')}
               tabular
               className="col-span-2"
             />
@@ -1297,6 +1325,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               className="col-span-2"
             />
             <FormField
+              id="inv-supp-bill"
+              label="Supp. Bill No."
+              value={form.suppBillNo}
+              onChange={updateField('suppBillNo')}
+              tabular
+              className="col-span-2"
+            />
+            <FormField
               id="inv-supp-agent"
               label="Supp Agent (F2)"
               value={form.suppAgentId}
@@ -1305,7 +1341,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Supp Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
               hintTitle="Press F2 to open Agent Master"
-              className="col-span-2 sm:col-span-4"
+              className="col-span-2"
             />
           </div>
         </Card>
@@ -1336,17 +1372,11 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               className="col-span-2"
             />
             <FormField
-              id="inv-bales"
-              label="Total Bales"
-              value={form.totalBales}
-              onChange={updateField('totalBales')}
-              tabular
-            />
-            <FormField
               id="inv-lr-no"
               label="L.R. No."
               value={form.lrNo}
               onChange={updateField('lrNo')}
+              className="col-span-2"
             />
             <FormField
               id="inv-lr-date"
@@ -1355,12 +1385,22 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.lrDate}
               onChange={updateField('lrDate')}
               tabular
+              className="col-span-2"
+            />
+            <FormField
+              id="inv-bales"
+              label="Total Bales"
+              value={form.totalBales}
+              onChange={updateField('totalBales')}
+              tabular
+              className="col-span-2"
             />
             <FormField
               id="inv-lr-thru"
               label="L.R. Through"
               value={form.lrThrough}
               onChange={updateField('lrThrough')}
+              className="col-span-2"
             />
           </div>
         </Card>
@@ -1385,6 +1425,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.sideDays}
               onChange={updateField('sideDays')}
               tabular
+              className="col-span-2"
             />
             <FormField
               id="inv-rcpt-date"
@@ -1393,6 +1434,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.rcptDate}
               onChange={updateField('rcptDate')}
               tabular
+              className="col-span-2"
             />
             <FormField
               id="inv-sample"
@@ -1421,7 +1463,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="col-span-2 sm:col-span-4"
+              className="col-span-2"
             />
           </div>
         </Card>
@@ -1449,7 +1491,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           icon="inventory"
           action={
             <div className="flex items-center gap-3">
-              <div className="hidden md:flex items-center gap-4 text-xs">
+              <div className="hidden md:flex items-center gap-3 text-xs">
                 <span className="text-slate-500">
                   Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
                 </span>
@@ -1457,7 +1499,10 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                   Mtr: <strong className="font-mono text-slate-900">{totals.meters}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Gross: <strong className="font-mono text-brand-700">₹{totals.gross}</strong>
+                  Gross: <strong className="font-mono text-slate-900">₹{totals.gross}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Total Amount: <strong className="font-mono text-brand-700">₹{totals.net}</strong>
                 </span>
               </div>
               <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>

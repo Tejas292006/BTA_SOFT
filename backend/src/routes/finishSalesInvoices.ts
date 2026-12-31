@@ -95,6 +95,66 @@ function getInvoiceRateBaseQty(rateOn: string, pcs: number, meters: number, kgs:
   return meters;
 }
 
+async function validateSupplierUniqueness(
+  companyId: string,
+  supplierId: string,
+  suppBillNo: string | null,
+  caseNos: string[],
+  excludeInvoiceId?: string,
+): Promise<string | null> {
+  // 1. Check duplicate Supplier Bill No. for same Supplier
+  if (suppBillNo) {
+    const dupBill = await prisma.finishSalesInvoice.findFirst({
+      where: {
+        companyId,
+        supplierId,
+        suppBillNo: { equals: suppBillNo, mode: 'insensitive' },
+        ...(excludeInvoiceId ? { id: { not: excludeInvoiceId } } : {}),
+      },
+      select: { entryNo: true, suppBillNo: true },
+    });
+    if (dupBill) {
+      return `Supplier Bill No. "${suppBillNo}" already exists for this supplier (Invoice #${dupBill.entryNo}).`;
+    }
+  }
+
+  // 2. Check duplicate Case No. within submitted invoice line items
+  const cleanedCases = caseNos.map((c) => c.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  for (const c of cleanedCases) {
+    const upper = c.toUpperCase();
+    if (seen.has(upper)) {
+      return `Duplicate Case No. "${c}" in this invoice. Each line item must have a unique Case No.`;
+    }
+    seen.add(upper);
+  }
+
+  // 3. Check duplicate Case No. across existing invoices for the same Supplier
+  if (cleanedCases.length > 0) {
+    const dupCaseItem = await prisma.finishSalesInvoiceItem.findFirst({
+      where: {
+        invoice: {
+          companyId,
+          supplierId,
+          ...(excludeInvoiceId ? { id: { not: excludeInvoiceId } } : {}),
+        },
+        OR: cleanedCases.map((c) => ({
+          caseNo: { equals: c, mode: 'insensitive' as const },
+        })),
+      },
+      select: {
+        caseNo: true,
+        invoice: { select: { entryNo: true } },
+      },
+    });
+    if (dupCaseItem) {
+      return `Case No. "${dupCaseItem.caseNo}" already exists for this supplier (Invoice #${dupCaseItem.invoice.entryNo}).`;
+    }
+  }
+
+  return null;
+}
+
 async function normalizeInvoiceItems(
   companyId: string,
   rawItems: unknown,
@@ -394,6 +454,19 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
       forceCompleteOfferItemIds,
       affectedOfferIds,
     } = normalized;
+
+    const suppBillNo = cleanStr(body.suppBillNo);
+    const uniquenessError = await validateSupplierUniqueness(
+      ctx.companyId,
+      supplierId,
+      suppBillNo,
+      items.map((it) => it.caseNo ?? '').filter(Boolean),
+    );
+    if (uniquenessError) {
+      res.status(400).json({ error: uniquenessError });
+      return;
+    }
+
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
     const rawNet = grossAmount + sundryDelta + otherCommAmt;
@@ -535,6 +608,20 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
       unforceOfferItemIds,
       affectedOfferIds,
     } = normalized;
+
+    const suppBillNo = cleanStr(body.suppBillNo);
+    const uniquenessError = await validateSupplierUniqueness(
+      ctx.companyId,
+      supplierId,
+      suppBillNo,
+      items.map((it) => it.caseNo ?? '').filter(Boolean),
+      id,
+    );
+    if (uniquenessError) {
+      res.status(400).json({ error: uniquenessError });
+      return;
+    }
+
     const previousOfferIds = existing.items
       .map((it) => it.offerItem?.offerId)
       .filter((oid): oid is string => Boolean(oid));
