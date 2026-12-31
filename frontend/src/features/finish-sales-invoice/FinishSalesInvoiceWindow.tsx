@@ -578,23 +578,23 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const itemColumns = useMemo<TableColumn<InvoiceItemRow>[]>(
     () => [
-      { key: 'sno', header: '#', widthClass: 'w-8 min-w-[32px]', readOnly: true, tabular: true },
-      { key: 'offerNo', header: 'Off#', widthClass: 'min-w-[54px]', tabular: true },
-      { key: 'caseNo', header: 'Case No', widthClass: 'min-w-[70px]', placeholder: 'Case' },
+      { key: 'sno', header: '#', widthClass: 'w-[2.5%]', readOnly: true, tabular: true },
+      { key: 'offerNo', header: 'Off#', widthClass: 'w-[4.5%]', tabular: true },
+      { key: 'caseNo', header: 'Case', widthClass: 'w-[5.5%]', placeholder: 'Case' },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[165px]',
+        widthClass: 'w-[17.5%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier',
+        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier',
       },
-      { key: 'categoryName', header: 'Category', widthClass: 'min-w-[92px]', readOnly: true },
-      { key: 'bales', header: 'Bales', widthClass: 'min-w-[54px]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'categoryName', header: 'Category', widthClass: 'w-[8.5%]', readOnly: true },
+      { key: 'bales', header: 'Bale', widthClass: 'w-[4.2%]', align: 'right', tabular: true, placeholder: '0' },
       {
         key: 'cut',
         header: 'Cut',
-        widthClass: 'min-w-[98px]',
-        emptyOptionLabel: 'Cut...',
+        widthClass: 'w-[9.5%]',
+        emptyOptionLabel: 'Cut',
         getOptionItems: (row) => {
           const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
           const list = filtered.map((c) => ({ value: c.name, label: c.name }));
@@ -604,20 +604,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           return list;
         },
       },
-      { key: 'pcs', header: 'Pcs', widthClass: 'min-w-[56px]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'meters', header: 'Meters', widthClass: 'min-w-[68px]', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'kgs', header: 'Kg', widthClass: 'min-w-[60px]', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'rate', header: 'Rate', widthClass: 'min-w-[68px]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[4.8%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'meters', header: 'Mtr', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'kgs', header: 'Kg', widthClass: 'w-[5.2%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[5.8%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rtOn',
         header: 'Rate On',
-        widthClass: 'min-w-[78px]',
+        widthClass: 'w-[7.5%]',
         optionItems: unitSelectOptions,
-        emptyOptionLabel: 'Unit...',
+        emptyOptionLabel: 'Unit',
       },
-      { key: 'cdPercent', header: 'CD%', widthClass: 'min-w-[54px]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'amount', header: 'Amount', widthClass: 'min-w-[82px]', align: 'right', tabular: true, readOnly: true },
-      { key: 'forceComplete', header: 'Close', widthClass: 'min-w-[64px]', options: ['NO', 'YES'] },
+      { key: 'cdPercent', header: 'CD%', widthClass: 'w-[4.2%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'amount', header: 'Amount', widthClass: 'w-[8.5%]', align: 'right', tabular: true, readOnly: true },
+      { key: 'forceComplete', header: 'Close', widthClass: 'w-[5.8%]', options: ['NO', 'YES'] },
     ],
     [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
   );

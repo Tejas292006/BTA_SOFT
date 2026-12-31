@@ -53,8 +53,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   onKeyDown,
   hintTitle,
 }) => {
-  const baseInput = `w-full h-[26px] rounded border leading-tight transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-600 ${
-    type === 'date' ? 'px-1 text-[10.5px]' : 'px-1.5 text-[11px]'
+  const baseInput = `w-full h-[25px] rounded border leading-tight transition-colors focus:outline-none focus:ring-1 focus:ring-brand-500/20 focus:border-brand-600 ${
+    type === 'date' ? 'px-1 text-[10px]' : 'px-1.5 text-[10.5px]'
   } ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
@@ -85,7 +85,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       <label
         htmlFor={id}
         title={label}
-        className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-600 leading-none truncate"
+        className="text-[9px] font-semibold uppercase tracking-wide text-slate-600 leading-none truncate"
       >
         {label}
       </label>
@@ -99,7 +99,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             style={FORM_SELECT_CHEVRON_STYLE}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
-            className={`${baseInput} appearance-none flex-1 min-w-0 pl-1.5 pr-5`}
+            className={`${baseInput} appearance-none flex-1 min-w-0 pl-1.5 pr-4`}
           >
             {emptyOptionLabel !== undefined && (
               <option value="">{emptyOptionLabel}</option>

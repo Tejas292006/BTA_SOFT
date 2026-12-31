@@ -184,8 +184,8 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
           </span>
         </div>
       ) : (
-        <div className="overflow-auto max-h-[104px]">
-          <table className="w-full border-collapse text-left text-xs">
+        <div className="overflow-y-auto overflow-x-hidden max-h-[104px]">
+          <table className="w-full border-collapse text-left text-[10.5px]">
             <thead className="sticky top-0 z-10 bg-slate-50">
               <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                 <th className="w-10 px-3 py-2 text-center">Sel</th>

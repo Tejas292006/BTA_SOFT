@@ -432,20 +432,20 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const columns = useMemo<TableColumn<FinishOfferRow>[]>(
     () => [
-      { key: 'sno', header: '#', widthClass: 'w-8 min-w-[32px]', readOnly: true, tabular: true },
+      { key: 'sno', header: '#', widthClass: 'w-[3%]', readOnly: true, tabular: true },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'min-w-[170px]',
+        widthClass: 'w-[21%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier first',
+        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier',
       },
-      { key: 'categoryName', header: 'Category', widthClass: 'min-w-[95px]', readOnly: true },
+      { key: 'categoryName', header: 'Category', widthClass: 'w-[10%]', readOnly: true },
       {
         key: 'cut',
         header: 'Cut',
-        widthClass: 'min-w-[95px]',
-        emptyOptionLabel: 'Select Cut...',
+        widthClass: 'w-[10%]',
+        emptyOptionLabel: 'Cut...',
         getOptionItems: (row) => {
           const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
           const list = filtered.map((c) => ({ value: c.name, label: c.name }));
@@ -455,25 +455,25 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           return list;
         },
       },
-      { key: 'shadeDet', header: 'Shade', widthClass: 'min-w-[85px]', placeholder: 'Shade' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'min-w-[60px]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Quantity', widthClass: 'min-w-[78px]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'quantity', header: 'Qty', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'qtyType',
         header: 'Qty Type',
-        widthClass: 'min-w-[82px]',
+        widthClass: 'w-[8.5%]',
         optionItems: qtyTypeSelectOptions,
-        emptyOptionLabel: 'Type...',
+        emptyOptionLabel: 'Type',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'min-w-[72px]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[7.5%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rateOn',
         header: 'Rate On',
-        widthClass: 'min-w-[78px]',
+        widthClass: 'w-[8%]',
         optionItems: unitSelectOptions,
-        emptyOptionLabel: 'Unit...',
+        emptyOptionLabel: 'Unit',
       },
-      { key: 'remark', header: 'Remark', widthClass: 'min-w-[95px]', placeholder: 'Note' },
+      { key: 'remark', header: 'Remark', widthClass: 'w-[9%]', placeholder: 'Note' },
     ],
     [itemSelectOptions, unitSelectOptions, qtyTypeSelectOptions, cutsMaster, selectedSupplierName],
   );

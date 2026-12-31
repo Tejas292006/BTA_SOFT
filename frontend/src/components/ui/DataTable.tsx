@@ -24,15 +24,15 @@ interface DataTableProps<T extends { id: string }> {
 
 const SELECT_CHEVRON_STYLE: React.CSSProperties = {
   backgroundImage:
-    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")",
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")",
   backgroundRepeat: 'no-repeat',
-  backgroundPosition: 'right 4px center',
-  backgroundSize: '10px 10px',
+  backgroundPosition: 'right 2px center',
+  backgroundSize: '8px 8px',
 };
 
 /**
- * Modern responsive editable data table with crisp borders, custom compact selects,
- * readable column widths, and row actions.
+ * Modern responsive editable data table with crisp borders, compact custom selects,
+ * full-width fit (no horizontal scroll), and vertical scrolling for extra rows.
  */
 export function DataTable<T extends { id: string }>({
   columns,
@@ -44,10 +44,10 @@ export function DataTable<T extends { id: string }>({
   onDeleteRow,
 }: DataTableProps<T>) {
   return (
-    <div className="flex-1 min-h-0 overflow-auto">
-      <table className="w-full min-w-max border-collapse text-left">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <table className="w-full table-fixed border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-sm">
-          <tr className="bg-slate-100/95 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wide text-slate-700">
+          <tr className="bg-slate-100/95 border-y border-slate-200 text-[9px] font-semibold uppercase tracking-normal text-slate-700">
             {columns.map((col) => {
               const alignClass =
                 col.align === 'right'
@@ -58,7 +58,7 @@ export function DataTable<T extends { id: string }>({
               return (
                 <th
                   key={String(col.key)}
-                  className={`${col.widthClass ?? ''} px-1.5 py-1.5 whitespace-nowrap border-r border-slate-200/80 last:border-r-0 ${alignClass}`}
+                  className={`${col.widthClass ?? ''} px-1 py-1 whitespace-nowrap overflow-hidden text-ellipsis border-r border-slate-200/80 last:border-r-0 ${alignClass}`}
                   title={col.header}
                 >
                   {col.header}
@@ -67,13 +67,13 @@ export function DataTable<T extends { id: string }>({
             })}
             {onDeleteRow && (
               <th
-                className="w-8 min-w-[32px] px-1 py-1.5 text-center border-l border-slate-200/80"
+                className="w-6 px-0 py-1 text-center border-l border-slate-200/80"
                 aria-label="Row actions"
               />
             )}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200/70 text-[11px]">
+        <tbody className="divide-y divide-slate-200/70 text-[10px]">
           {rows.map((row) => {
             const isSelected = row.id === selectedRowId;
             return (
@@ -103,13 +103,13 @@ export function DataTable<T extends { id: string }>({
                   return (
                     <td
                       key={String(col.key)}
-                      className={`px-1 py-1 ${col.widthClass ?? ''} ${alignClass} border-r border-slate-200/70 last:border-r-0 ${
+                      className={`px-0.5 py-0.5 ${col.widthClass ?? ''} ${alignClass} border-r border-slate-200/70 last:border-r-0 ${
                         col.tabular ? 'font-mono tabular-nums' : 'font-sans'
                       }`}
                     >
                       {col.readOnly || !onCellChange ? (
                         <span
-                          className="block px-1 py-0.5 text-[11px] text-slate-700 font-medium whitespace-nowrap"
+                          className="block px-1 py-0.5 text-[10px] text-slate-700 font-medium overflow-hidden text-ellipsis whitespace-nowrap"
                           title={raw}
                         >
                           {raw}
@@ -123,7 +123,7 @@ export function DataTable<T extends { id: string }>({
                           style={SELECT_CHEVRON_STYLE}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full h-[26px] appearance-none rounded border border-slate-200 bg-white pl-1.5 pr-4 text-[11px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-6 appearance-none rounded border border-slate-200 bg-white pl-1 pr-3 text-[10px] leading-none text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>
@@ -144,7 +144,7 @@ export function DataTable<T extends { id: string }>({
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full h-[26px] rounded border border-slate-200 bg-white px-1.5 text-[11px] text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full min-w-0 h-6 rounded border border-slate-200 bg-white px-1 text-[10px] leading-none text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />
@@ -153,7 +153,7 @@ export function DataTable<T extends { id: string }>({
                   );
                 })}
                 {onDeleteRow && (
-                  <td className="px-1 py-1 text-center border-l border-slate-200/70">
+                  <td className="w-6 px-0 py-0.5 text-center border-l border-slate-200/70">
                     <button
                       type="button"
                       aria-label="Remove row"
@@ -162,9 +162,9 @@ export function DataTable<T extends { id: string }>({
                         onDeleteRow(row.id);
                       }}
                       disabled={rows.length <= 1}
-                      className="w-6 h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                      className="w-5 h-5 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     >
-                      <span className="material-symbols-rounded text-[15px]" aria-hidden="true">
+                      <span className="material-symbols-rounded text-[13px]" aria-hidden="true">
                         delete
                       </span>
                     </button>
