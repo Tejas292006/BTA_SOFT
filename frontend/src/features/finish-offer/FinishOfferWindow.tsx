@@ -68,7 +68,7 @@ const QTY_TYPE_OPTIONS: SelectOptionItem[] = [
   { value: 'BEAM', label: 'Beam' },
 ];
 
-const createEmptyRow = (index: number, defaultUnit = 'METER'): FinishOfferRow => ({
+const createEmptyRow = (index: number, _defaultUnit = 'METER'): FinishOfferRow => ({
   id: `offer-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   sno: String(index),
   itemName: '',
@@ -77,10 +77,10 @@ const createEmptyRow = (index: number, defaultUnit = 'METER'): FinishOfferRow =>
   shadeDet: '',
   pcs: '',
   quantity: '',
-  qtyType: defaultUnit || 'METER',
+  qtyType: 'METER',
   kgs: '',
   rate: '',
-  rateOn: defaultUnit || 'METER',
+  rateOn: 'METER',
   amount: '',
   remark: '',
 });
@@ -687,16 +687,83 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const handleSaveEntry = async () => {
     if (!form.partyId) {
-      const msg = 'Please select a Party Name before saving.';
+      const msg = 'Party Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
     }
     if (!form.supplierId) {
-      const msg = 'Please select a Supplier before saving.';
+      const msg = 'Supplier Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
+    }
+    if (!form.transportId) {
+      const msg = 'Transport is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    if (!form.despatch.trim()) {
+      const msg = 'Despatch is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+
+    const filledRows = rows.filter(
+      (r) =>
+        r.itemName.trim() ||
+        r.cut.trim() ||
+        r.quantity.trim() ||
+        r.rate.trim() ||
+        r.pcs.trim(),
+    );
+    if (filledRows.length === 0) {
+      const msg = 'At least one Order line item is required.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    for (let i = 0; i < filledRows.length; i += 1) {
+      const r = filledRows[i];
+      const rowLabel = `Row #${i + 1}`;
+      if (!r.itemName.trim()) {
+        const msg = `${rowLabel}: Item Name is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!r.cut.trim()) {
+        const msg = `${rowLabel}: Cut is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!(parseFloat(r.quantity) > 0)) {
+        const msg = `${rowLabel}: Quantity must be greater than 0.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!r.qtyType.trim()) {
+        const msg = `${rowLabel}: Quantity Type is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!(parseFloat(r.rate) > 0)) {
+        const msg = `${rowLabel}: Rate must be greater than 0.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!r.rateOn.trim()) {
+        const msg = `${rowLabel}: Rate On is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -907,7 +974,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             />
             <FormField
               id="party-name"
-              label="Party Name (F2)"
+              label="Party Name (F2) *"
               value={form.partyId}
               onChange={handlePartyChange}
               optionItems={partySelectOptions}
@@ -919,7 +986,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             />
             <FormField
               id="supplier-name"
-              label="Supplier (F2)"
+              label="Supplier (F2) *"
               value={form.supplierId}
               onChange={handleSupplierChange}
               optionItems={supplierSelectOptions}
@@ -951,7 +1018,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           <div className="p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1">
             <FormField
               id="transport"
-              label="Transport (F2)"
+              label="Transport (F2) *"
               value={form.transportId}
               onChange={updateField('transportId')}
               optionItems={transportSelectOptions}
@@ -962,7 +1029,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             />
             <FormField
               id="despatch"
-              label="Despatch (F2)"
+              label="Despatch (F2) *"
               value={form.despatch}
               onChange={updateField('despatch')}
               options={citySelectOptions}

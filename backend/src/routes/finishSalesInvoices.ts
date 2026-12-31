@@ -456,6 +456,35 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
     } = normalized;
 
     const suppBillNo = cleanStr(body.suppBillNo);
+    const despatch = cleanStr(body.despatch)?.toUpperCase() ?? null;
+    const totalBalesVal = Math.max(0, Math.trunc(toNumber(body.totalBales, 0)));
+    if (!suppBillNo) {
+      res.status(400).json({ error: 'Supplier Bill No. is compulsory.' });
+      return;
+    }
+    if (!despatch) {
+      res.status(400).json({ error: 'Despatch is compulsory.' });
+      return;
+    }
+    if (!transportId) {
+      res.status(400).json({ error: 'Transport is compulsory.' });
+      return;
+    }
+    if (!(totalBalesVal > 0)) {
+      res.status(400).json({ error: 'Total Bales is compulsory and must be greater than 0.' });
+      return;
+    }
+    if (items.length === 0) {
+      res.status(400).json({ error: 'At least one Invoice line item is required.' });
+      return;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      if (!items[i].cut) {
+        res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+    }
+
     const uniquenessError = await validateSupplierUniqueness(
       ctx.companyId,
       supplierId,
@@ -469,8 +498,13 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const rawNet = grossAmount + sundryDelta + otherCommAmt;
+    const gst5 = Number((grossAmount * 0.05).toFixed(2));
+    const rawNet = grossAmount + gst5 + sundryDelta + otherCommAmt;
     const netAmount = Math.round(rawNet);
+    if (!(netAmount > 0)) {
+      res.status(400).json({ error: 'Net Amount must be greater than 0.' });
+      return;
+    }
     const roundOff = Number((netAmount - rawNet).toFixed(2));
 
     const created = await prisma.$transaction(
@@ -610,6 +644,35 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
     } = normalized;
 
     const suppBillNo = cleanStr(body.suppBillNo);
+    const despatch = cleanStr(body.despatch)?.toUpperCase() ?? null;
+    const totalBalesVal = Math.max(0, Math.trunc(toNumber(body.totalBales, 0)));
+    if (!suppBillNo) {
+      res.status(400).json({ error: 'Supplier Bill No. is compulsory.' });
+      return;
+    }
+    if (!despatch) {
+      res.status(400).json({ error: 'Despatch is compulsory.' });
+      return;
+    }
+    if (!transportId) {
+      res.status(400).json({ error: 'Transport is compulsory.' });
+      return;
+    }
+    if (!(totalBalesVal > 0)) {
+      res.status(400).json({ error: 'Total Bales is compulsory and must be greater than 0.' });
+      return;
+    }
+    if (items.length === 0) {
+      res.status(400).json({ error: 'At least one Invoice line item is required.' });
+      return;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      if (!items[i].cut) {
+        res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+    }
+
     const uniquenessError = await validateSupplierUniqueness(
       ctx.companyId,
       supplierId,
@@ -629,8 +692,13 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const rawNet = grossAmount + sundryDelta + otherCommAmt;
+    const gst5 = Number((grossAmount * 0.05).toFixed(2));
+    const rawNet = grossAmount + gst5 + sundryDelta + otherCommAmt;
     const netAmount = Math.round(rawNet);
+    if (!(netAmount > 0)) {
+      res.status(400).json({ error: 'Net Amount must be greater than 0.' });
+      return;
+    }
     const roundOff = Number((netAmount - rawNet).toFixed(2));
     const balanceAmount = Number((netAmount - Number(existing.paidAmount)).toFixed(2));
 

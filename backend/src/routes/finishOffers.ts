@@ -402,6 +402,42 @@ finishOffersRouter.post('/', async (req: Request, res: Response, next: NextFunct
     ]);
 
     const { items, totalPcs, totalQuantity } = normalized;
+    const despatch = cleanStr(body.despatch)?.toUpperCase() ?? null;
+    if (!transportId) {
+      res.status(400).json({ error: 'Transport is compulsory.' });
+      return;
+    }
+    if (!despatch) {
+      res.status(400).json({ error: 'Despatch is compulsory.' });
+      return;
+    }
+    if (items.length === 0) {
+      res.status(400).json({ error: 'At least one Order line item is required.' });
+      return;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (!it.cutName) {
+        res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+      if (!(it.quantity > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Quantity must be greater than 0.` });
+        return;
+      }
+      if (!it.qtyType) {
+        res.status(400).json({ error: `Row #${i + 1}: Quantity Type is compulsory.` });
+        return;
+      }
+      if (!(it.rate > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate must be greater than 0.` });
+        return;
+      }
+      if (!it.rateOn) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate On is compulsory.` });
+        return;
+      }
+    }
     const terms = normalizeTerms(body.terms);
 
     const created = await prisma.$transaction(
@@ -494,6 +530,42 @@ finishOffersRouter.put('/:id', async (req: Request, res: Response, next: NextFun
     ]);
 
     const { items, totalPcs, totalQuantity } = normalized;
+    const despatch = cleanStr(body.despatch)?.toUpperCase() ?? null;
+    if (!transportId) {
+      res.status(400).json({ error: 'Transport is compulsory.' });
+      return;
+    }
+    if (!despatch) {
+      res.status(400).json({ error: 'Despatch is compulsory.' });
+      return;
+    }
+    if (items.length === 0) {
+      res.status(400).json({ error: 'At least one Order line item is required.' });
+      return;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (!it.cutName) {
+        res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+      if (!(it.quantity > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Quantity must be greater than 0.` });
+        return;
+      }
+      if (!it.qtyType) {
+        res.status(400).json({ error: `Row #${i + 1}: Quantity Type is compulsory.` });
+        return;
+      }
+      if (!(it.rate > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate must be greater than 0.` });
+        return;
+      }
+      if (!it.rateOn) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate On is compulsory.` });
+        return;
+      }
+    }
     const terms = normalizeTerms(body.terms);
 
     const updated = await prisma.$transaction(

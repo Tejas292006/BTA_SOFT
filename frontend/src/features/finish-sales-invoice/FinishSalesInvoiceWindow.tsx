@@ -708,12 +708,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     const pcs = items.reduce((s, r) => s + (parseFloat(r.pcs) || 0), 0);
     const meters = items.reduce((s, r) => s + (parseFloat(r.meters) || 0), 0);
     const gross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    const gst5 = Number((gross * 0.05).toFixed(2));
     const sundryDelta = sundryRows.reduce((s, r) => {
       const val = parseFloat(r.amount) || 0;
       return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
     }, 0);
     const comm = parseFloat(otherCommAmt) || 0;
-    const rawNet = gross + sundryDelta + comm;
+    const rawNet = gross + gst5 + sundryDelta + comm;
     const rounded = Math.round(rawNet);
     const roundOff = rounded - rawNet;
 
@@ -721,6 +722,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       pcs: pcs.toFixed(0),
       meters: meters.toFixed(2),
       gross: gross.toFixed(2),
+      gst5: gst5.toFixed(2),
       sundryDelta: sundryDelta.toFixed(2),
       roundOff: roundOff.toFixed(2),
       net: rounded.toFixed(2),
@@ -1071,14 +1073,83 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   };
 
   const handleSaveEntry = async () => {
+    if (!form.billDate.trim()) {
+      const msg = 'Bill Date is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
     if (!form.partyId) {
-      const msg = 'Please select a Party Name before saving.';
+      const msg = 'Party Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
     }
     if (!form.supplierId) {
-      const msg = 'Please select a Supplier Name before saving.';
+      const msg = 'Supplier Name is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    if (!form.suppBillNo.trim()) {
+      const msg = 'Supplier Bill No. is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    if (!form.despatch.trim()) {
+      const msg = 'Despatch is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    if (!form.transportId) {
+      const msg = 'Transport is compulsory.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    if (!(parseFloat(form.totalBales) > 0)) {
+      const msg = 'Total Bales is compulsory and must be greater than 0.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+
+    const filledItems = items.filter(
+      (r) =>
+        r.itemName.trim() ||
+        r.cut.trim() ||
+        r.meters.trim() ||
+        r.pcs.trim() ||
+        r.kgs.trim() ||
+        r.rate.trim(),
+    );
+    if (filledItems.length === 0) {
+      const msg = 'At least one Invoice line item is required.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      return;
+    }
+    for (let i = 0; i < filledItems.length; i += 1) {
+      const r = filledItems[i];
+      const rowLabel = `Row #${i + 1}`;
+      if (!r.itemName.trim()) {
+        const msg = `${rowLabel}: Item Name is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+      if (!r.cut.trim()) {
+        const msg = `${rowLabel}: Cut is compulsory.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        return;
+      }
+    }
+
+    if (!(parseFloat(totals.net) > 0)) {
+      const msg = 'Net Amount must be greater than 0.';
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
@@ -1283,7 +1354,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-date"
-              label="Bill Date"
+              label="Bill Date *"
               type="date"
               value={form.billDate}
               onChange={updateField('billDate')}
@@ -1292,7 +1363,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-party"
-              label="Party Name (F2)"
+              label="Party Name (F2) *"
               value={form.partyId}
               onChange={handlePartyChange}
               optionItems={partySelectOptions}
@@ -1304,7 +1375,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-supp"
-              label="Supplier Name (F2)"
+              label="Supplier Name (F2) *"
               value={form.supplierId}
               onChange={handleSupplierChange}
               optionItems={supplierSelectOptions}
@@ -1316,7 +1387,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-supp-bill"
-              label="Supp. Bill No."
+              label="Supp. Bill No. *"
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
               tabular
@@ -1341,7 +1412,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-despatch"
-              label="Despatch (F2)"
+              label="Despatch (F2) *"
               value={form.despatch}
               onChange={updateField('despatch')}
               options={citySelectOptions}
@@ -1352,7 +1423,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-transport"
-              label="Transport (F2)"
+              label="Transport (F2) *"
               value={form.transportId}
               onChange={updateField('transportId')}
               optionItems={transportSelectOptions}
@@ -1379,7 +1450,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             />
             <FormField
               id="inv-bales"
-              label="Total Bales"
+              label="Total Bales *"
               value={form.totalBales}
               onChange={updateField('totalBales')}
               tabular
@@ -1489,10 +1560,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                   Mtr: <strong className="font-mono text-slate-900">{totals.meters}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Gross: <strong className="font-mono text-slate-900">₹{totals.gross}</strong>
+                  Total Amount: <strong className="font-mono text-slate-900">₹{totals.gross}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Total Amount: <strong className="font-mono text-brand-700">₹{totals.net}</strong>
+                  GST 5%: <strong className="font-mono text-emerald-700">₹{totals.gst5}</strong>
+                </span>
+                <span className="text-slate-500">
+                  Net: <strong className="font-mono text-brand-700">₹{totals.net}</strong>
                 </span>
               </div>
               <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
@@ -1607,17 +1681,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
             </div>
 
-            <div className="pt-1 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px]">
+            <div className="pt-1 border-t border-slate-100 grid grid-cols-4 gap-1.5 text-[10.5px]">
               <div>
-                <div className="text-slate-500">Gross</div>
+                <div className="text-slate-500 truncate">Total Amt</div>
                 <div className="font-mono font-semibold text-slate-900">₹{totals.gross}</div>
               </div>
               <div>
-                <div className="text-slate-500">Sundry +/-</div>
+                <div className="text-slate-500 truncate">GST (5%)</div>
+                <div className="font-mono font-semibold text-emerald-700">₹{totals.gst5}</div>
+              </div>
+              <div>
+                <div className="text-slate-500 truncate">Sundry +/-</div>
                 <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
               </div>
               <div>
-                <div className="text-slate-500">Round Off</div>
+                <div className="text-slate-500 truncate">Round Off</div>
                 <div className="font-mono font-semibold text-slate-900">₹{totals.roundOff}</div>
               </div>
             </div>
