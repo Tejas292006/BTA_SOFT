@@ -12,6 +12,7 @@ import {
   computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
+  RATE_ON_OPTIONS,
 } from '../../lib/calcUtils';
 import {
   applyCreatedMasterToCache,
@@ -405,20 +406,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   }, [itemsMaster, selectedSupplierName, rows]);
 
   const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
-    const map = new Map<string, SelectOptionItem>();
-    for (const u of unitsMaster) {
-      map.set(u.code, { value: u.code, label: u.code });
-    }
-    for (const fallback of ['METER', 'PIECE', 'KG', 'BALE', 'BEAM']) {
-      if (!map.has(fallback)) map.set(fallback, { value: fallback, label: fallback });
-    }
-    for (const r of rows) {
-      if (r.rateOn && !map.has(r.rateOn)) {
-        map.set(r.rateOn, { value: r.rateOn, label: r.rateOn });
-      }
-    }
-    return Array.from(map.values());
-  }, [unitsMaster, rows]);
+    void unitsMaster;
+    return RATE_ON_OPTIONS;
+  }, [unitsMaster]);
 
   const qtyTypeSelectOptions = useMemo<SelectOptionItem[]>(() => {
     const map = new Map<string, SelectOptionItem>();
@@ -442,13 +432,13 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const columns = useMemo<TableColumn<FinishOfferRow>[]>(
     () => [
-      { key: 'sno', header: '#', widthClass: 'w-8', readOnly: true, tabular: true },
+      { key: 'sno', header: '#', widthClass: 'w-[3%]', readOnly: true, tabular: true },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'w-[19%]',
+        widthClass: 'w-[21%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: selectedSupplierName ? 'Select Item...' : 'Select Supplier first',
+        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier first',
       },
       { key: 'categoryName', header: 'Category', widthClass: 'w-[10%]', readOnly: true },
       {
@@ -466,24 +456,24 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         },
       },
       { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Quantity', widthClass: 'w-[9%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'quantity', header: 'Qty', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'qtyType',
         header: 'Qty Type',
-        widthClass: 'w-[9%]',
+        widthClass: 'w-[8%]',
         optionItems: qtyTypeSelectOptions,
         emptyOptionLabel: 'Type...',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[7%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rateOn',
         header: 'Rate On',
-        widthClass: 'w-[10%]',
+        widthClass: 'w-[8%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'remark', header: 'Remark', widthClass: 'w-[9%]' },
+      { key: 'remark', header: 'Remark', widthClass: 'w-[10%]' },
     ],
     [itemSelectOptions, unitSelectOptions, qtyTypeSelectOptions, cutsMaster, selectedSupplierName],
   );
@@ -582,8 +572,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             updated.quantity = calcMeters;
           }
         }
-        if (key === 'qtyType' && value) {
-          updated.rateOn = value;
+        if (key === 'qtyType' && ['METER', 'PCS', 'KG'].includes(value.toUpperCase())) {
+          updated.rateOn = value.toUpperCase();
         }
         if (
           key === 'itemName' ||
@@ -835,7 +825,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-[26px] w-[26px] rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -878,7 +868,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2 grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+          <div className="p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1">
             <FormField
               id="entry-no"
               label="Entry No."
@@ -958,7 +948,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             subtitle="Transport route, broker & shade instructions"
             icon="local_shipping"
           />
-          <div className="p-2 grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+          <div className="p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1">
             <FormField
               id="transport"
               label="Transport (F2)"

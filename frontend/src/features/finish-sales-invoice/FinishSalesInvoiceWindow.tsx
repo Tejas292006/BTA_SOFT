@@ -12,6 +12,7 @@ import {
   computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
+  RATE_ON_OPTIONS,
 } from '../../lib/calcUtils';
 import {
   applyCreatedMasterToCache,
@@ -558,20 +559,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   }, [itemsMaster, selectedSupplierName, items]);
 
   const unitSelectOptions = useMemo<SelectOptionItem[]>(() => {
-    const map = new Map<string, SelectOptionItem>();
-    for (const u of unitsMaster) {
-      map.set(u.code, { value: u.code, label: u.code });
-    }
-    for (const fallback of ['METER', 'PIECE', 'KG']) {
-      if (!map.has(fallback)) map.set(fallback, { value: fallback, label: fallback });
-    }
-    for (const r of items) {
-      if (r.rtOn && !map.has(r.rtOn)) {
-        map.set(r.rtOn, { value: r.rtOn, label: r.rtOn });
-      }
-    }
-    return Array.from(map.values());
-  }, [unitsMaster, items]);
+    void unitsMaster;
+    return RATE_ON_OPTIONS;
+  }, [unitsMaster]);
 
   const sundrySelectOptions = useMemo<SelectOptionItem[]>(() => {
     const map = new Map<string, SelectOptionItem>();
@@ -588,22 +578,22 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const itemColumns = useMemo<TableColumn<InvoiceItemRow>[]>(
     () => [
-      { key: 'sno', header: '#', widthClass: 'w-8', readOnly: true, tabular: true },
-      { key: 'offerNo', header: 'Off#', widthClass: 'w-12', tabular: true },
-      { key: 'caseNo', header: 'Case No', widthClass: 'w-16', placeholder: 'Case' },
+      { key: 'sno', header: '#', widthClass: 'w-[2.5%]', readOnly: true, tabular: true },
+      { key: 'offerNo', header: 'Off#', widthClass: 'w-[4.5%]', tabular: true },
+      { key: 'caseNo', header: 'Case No', widthClass: 'w-[5.5%]', placeholder: 'Case' },
       {
         key: 'itemName',
         header: 'Item Name',
-        widthClass: 'w-[14%]',
+        widthClass: 'w-[17%]',
         optionItems: itemSelectOptions,
-        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier first',
+        emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier',
       },
       { key: 'categoryName', header: 'Category', widthClass: 'w-[8%]', readOnly: true },
-      { key: 'bales', header: 'Bales', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'bales', header: 'Bales', widthClass: 'w-[4.5%]', align: 'right', tabular: true, placeholder: '0' },
       {
         key: 'cut',
         header: 'Cut',
-        widthClass: 'w-[9%]',
+        widthClass: 'w-[9.5%]',
         emptyOptionLabel: 'Cut...',
         getOptionItems: (row) => {
           const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
@@ -614,20 +604,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           return list;
         },
       },
-      { key: 'pcs', header: 'Pcs', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'meters', header: 'Mtr', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'kgs', header: 'Kg', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'rate', header: 'Rate', widthClass: 'w-14', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'pcs', header: 'Pcs', widthClass: 'w-[5%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'meters', header: 'Mtr', widthClass: 'w-[6.5%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'kgs', header: 'Kg', widthClass: 'w-[5.5%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rtOn',
         header: 'Rate On',
-        widthClass: 'w-[9%]',
+        widthClass: 'w-[7%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit...',
       },
-      { key: 'cdPercent', header: 'CD%', widthClass: 'w-12', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'amount', header: 'Amount', widthClass: 'w-20', align: 'right', tabular: true, readOnly: true },
-      { key: 'forceComplete', header: 'Close', widthClass: 'w-14', options: ['NO', 'YES'] },
+      { key: 'cdPercent', header: 'CD%', widthClass: 'w-[4.5%]', align: 'right', tabular: true, placeholder: '0' },
+      { key: 'amount', header: 'Amount', widthClass: 'w-[8%]', align: 'right', tabular: true, readOnly: true },
+      { key: 'forceComplete', header: 'Close', widthClass: 'w-[6%]', options: ['NO', 'YES'] },
     ],
     [itemSelectOptions, unitSelectOptions, cutsMaster, selectedSupplierName],
   );
@@ -1239,7 +1229,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       title={`Create new ${label}`}
       aria-label={`Create new ${label}`}
       onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      className="h-[26px] w-[26px] rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
     >
       <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
         add
@@ -1280,7 +1270,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             }
           />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-entry"
               label="Entry No."
@@ -1348,7 +1338,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
         <Card className="xl:col-span-4">
           <CardHeader title="Transport & Dispatch" icon="local_shipping" />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-despatch"
               label="Despatch (F2)"
@@ -1407,7 +1397,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
         <Card className="xl:col-span-4">
           <CardHeader title="Payment & Salesman" icon="payments" />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-pymt-mode"
               label="Payment Mode (F2)"
@@ -1485,7 +1475,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       />
 
       {/* Full-Width Invoice Line Items Table */}
-      <Card className="flex-1 min-h-[150px] flex flex-col overflow-hidden">
+      <Card className="flex-1 min-h-[140px] flex flex-col overflow-hidden">
         <CardHeader
           title="Invoice Line Items"
           icon="inventory"
@@ -1580,7 +1570,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </Button>
             }
           />
-          <div className="max-h-[96px] overflow-auto">
+          <div className="max-h-[88px] overflow-auto">
             <DataTable
               columns={sundryColumns}
               rows={sundryRows}

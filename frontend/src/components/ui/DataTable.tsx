@@ -36,9 +36,9 @@ export function DataTable<T extends { id: string }>({
 }: DataTableProps<T>) {
   return (
     <div className="flex-1 min-h-0 overflow-auto">
-      <table className="w-full border-collapse text-left">
+      <table className="w-full table-fixed border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-slate-50">
-          <tr className="bg-slate-50 border-y border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+          <tr className="bg-slate-50 border-y border-slate-200 text-[9.5px] font-semibold uppercase tracking-wide text-slate-600">
             {columns.map((col) => {
               const alignClass =
                 col.align === 'right'
@@ -49,16 +49,17 @@ export function DataTable<T extends { id: string }>({
               return (
                 <th
                   key={String(col.key)}
-                  className={`${col.widthClass ?? ''} px-1.5 py-1.5 whitespace-nowrap ${alignClass}`}
+                  className={`${col.widthClass ?? ''} px-1 py-1 whitespace-nowrap truncate ${alignClass}`}
+                  title={col.header}
                 >
                   {col.header}
                 </th>
               );
             })}
-            {onDeleteRow && <th className="w-8 px-1 py-1.5 text-center" aria-label="Row actions" />}
+            {onDeleteRow && <th className="w-7 px-0.5 py-1 text-center" aria-label="Row actions" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-xs">
+        <tbody className="divide-y divide-slate-100 text-[11px]">
           {rows.map((row) => {
             const isSelected = row.id === selectedRowId;
             return (
@@ -88,13 +89,13 @@ export function DataTable<T extends { id: string }>({
                   return (
                     <td
                       key={String(col.key)}
-                      className={`px-1 py-1 ${col.widthClass ?? ''} ${alignClass} ${
+                      className={`px-0.5 py-0.5 ${col.widthClass ?? ''} ${alignClass} ${
                         col.tabular ? 'font-mono tabular-nums' : 'font-sans'
                       }`}
                     >
                       {col.readOnly || !onCellChange ? (
                         <span
-                          className="block px-1 py-0.5 text-slate-700 font-medium whitespace-nowrap"
+                          className="block px-1 py-0.5 text-[11px] text-slate-700 font-medium truncate"
                           title={raw}
                         >
                           {raw}
@@ -107,7 +108,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white pl-1 pr-0.5 text-[11px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-[26px] rounded border border-slate-200/70 bg-white pl-1 pr-0 text-[10.5px] text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>
@@ -128,7 +129,7 @@ export function DataTable<T extends { id: string }>({
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-7 rounded border border-slate-200/70 bg-white px-1.5 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full min-w-0 h-[26px] rounded border border-slate-200/70 bg-white px-1 text-[10.5px] text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />
@@ -137,7 +138,7 @@ export function DataTable<T extends { id: string }>({
                   );
                 })}
                 {onDeleteRow && (
-                  <td className="px-1 py-1 text-center">
+                  <td className="px-0.5 py-0.5 text-center">
                     <button
                       type="button"
                       aria-label="Remove row"
@@ -146,9 +147,9 @@ export function DataTable<T extends { id: string }>({
                         onDeleteRow(row.id);
                       }}
                       disabled={rows.length <= 1}
-                      className="w-6 h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                      className="w-5 h-5 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     >
-                      <span className="material-symbols-rounded text-[15px]" aria-hidden="true">
+                      <span className="material-symbols-rounded text-[14px]" aria-hidden="true">
                         delete
                       </span>
                     </button>

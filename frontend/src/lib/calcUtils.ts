@@ -1,6 +1,15 @@
 import { CutOption, ItemOption } from './workspaceStore';
 
 /**
+ * Standard Rate On choices across Finish Offer and Finish Sales Invoice.
+ */
+export const RATE_ON_OPTIONS = [
+  { value: 'METER', label: 'Meter' },
+  { value: 'PCS', label: 'Pcs' },
+  { value: 'KG', label: 'Kg' },
+];
+
+/**
  * Extracts a numeric multiplier from a cut name (e.g. "1.20" or "1.20 MTR" -> 1.2).
  * Returns null for non-numeric cuts like "LUMP", "THAN", or empty strings.
  */
