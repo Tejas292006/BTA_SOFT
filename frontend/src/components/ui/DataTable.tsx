@@ -123,7 +123,7 @@ export function DataTable<T extends { id: string }>({
                           style={SELECT_CHEVRON_STYLE}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-6 appearance-none rounded border border-slate-200 bg-white pl-1 pr-3 text-[10px] leading-none text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
+                          className={`w-full min-w-0 h-[26px] py-0 appearance-none rounded border border-slate-200 bg-white pl-1.5 pr-3.5 text-[10.5px] leading-normal text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
                         >
                           {col.emptyOptionLabel !== undefined && (
                             <option value="">{col.emptyOptionLabel}</option>
@@ -144,7 +144,7 @@ export function DataTable<T extends { id: string }>({
                           placeholder={col.placeholder ?? '—'}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
-                          className={`w-full min-w-0 h-6 rounded border border-slate-200 bg-white px-1 text-[10px] leading-none text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
+                          className={`w-full min-w-0 h-[26px] py-0 rounded border border-slate-200 bg-white px-1.5 text-[10.5px] leading-normal text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
                           }`}
                         />
