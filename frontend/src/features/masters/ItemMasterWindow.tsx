@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
@@ -68,6 +70,26 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
   const [customMillInput, setCustomMillInput] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { openF2Master } = useF2Navigation();
+
+  const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key !== 'F2') return;
+    e.preventDefault();
+    openF2Master({
+      fieldKind: kind,
+      returnFocusId: e.currentTarget.id || undefined,
+      onSelectCreated: (rec) => {
+        if (kind === 'category') {
+          const name = String(rec.name ?? '');
+          if (name) setForm((prev) => ({ ...prev, groupName: name }));
+        } else if (kind === 'supplier') {
+          const name = String(rec.name ?? '');
+          if (name) setForm((prev) => ({ ...prev, millName: name }));
+        }
+        onStatusToast(`Saved ${kind} in Master and resumed Item Master.`);
+      },
+    });
+  };
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -313,7 +335,16 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
             />
             <div className="p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
               <FormField id="im-name" label="Item Name *" value={form.name} onChange={update('name')} highlight className="col-span-2" />
-              <FormField id="im-group" label="Category (Group Name) *" value={form.groupName} onChange={update('groupName')} optionItems={groupOptions} emptyOptionLabel="Select Category..." />
+              <FormField
+                id="im-group"
+                label="Category (Group Name) (F2) *"
+                value={form.groupName}
+                onChange={update('groupName')}
+                optionItems={groupOptions}
+                emptyOptionLabel="Select Category..."
+                onKeyDown={openF2OnKey('category')}
+                hintTitle="Press F2 to open Category Master"
+              />
               <div className="flex flex-col gap-1 min-w-0">
                 {addingMill ? (
                   <>
@@ -348,11 +379,13 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
                 ) : (
                   <FormField
                     id="im-mill"
-                    label="Mill Name *"
+                    label="Mill Name (F2) *"
                     value={form.millName}
                     onChange={update('millName')}
                     optionItems={millOptions}
                     emptyOptionLabel="Select Mill..."
+                    onKeyDown={openF2OnKey('supplier')}
+                    hintTitle="Press F2 to open Supplier Master"
                     actionSlot={
                       <button
                         type="button"

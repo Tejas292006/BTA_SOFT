@@ -191,6 +191,7 @@ export const App: React.FC = () => {
           <CategoryMasterWindow
             onClose={options.onClose}
             onStatusToast={handleStatusToast}
+            onRecordSaved={options.onRecordSaved}
           />
         );
       case 'cut-master':

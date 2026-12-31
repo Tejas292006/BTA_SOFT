@@ -3,6 +3,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
@@ -41,6 +43,39 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const { openF2Master } = useF2Navigation();
+
+  const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key !== 'F2') return;
+    e.preventDefault();
+    openF2Master({
+      fieldKind: kind,
+      returnFocusId: e.currentTarget.id || undefined,
+      onSelectCreated: (rec) => {
+        if (kind === 'city') {
+          const name = String(rec.name ?? '');
+          if (name) {
+            setForm((prev) => ({
+              ...prev,
+              city: name,
+              state: rec.state ? String(rec.state) : prev.state,
+              stateId: rec.stateId ? String(rec.stateId) : prev.stateId,
+            }));
+          }
+        } else if (kind === 'state') {
+          const name = String(rec.name ?? '');
+          if (name) {
+            setForm((prev) => ({
+              ...prev,
+              state: name,
+              stateId: String(rec.id ?? ''),
+            }));
+          }
+        }
+        onStatusToast(`Saved ${kind} in Master and resumed Transport Master.`);
+      },
+    });
+  };
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -268,20 +303,24 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
             />
             <FormField
               id="tr-city"
-              label="City"
+              label="City (F2)"
               value={form.city}
               onChange={handleCityChange}
               optionItems={cityOptions}
               emptyOptionLabel="Select City..."
+              onKeyDown={openF2OnKey('city')}
+              hintTitle="Press F2 to open City Master"
               className="sm:col-span-1 xl:col-span-2"
             />
             <FormField
               id="tr-state"
-              label="State"
+              label="State (F2)"
               value={form.state}
               onChange={handleStateChange}
               optionItems={stateOptions}
               emptyOptionLabel="Select State..."
+              onKeyDown={openF2OnKey('state')}
+              hintTitle="Press F2 to open State Master"
               className="sm:col-span-1 xl:col-span-2"
             />
             <FormField

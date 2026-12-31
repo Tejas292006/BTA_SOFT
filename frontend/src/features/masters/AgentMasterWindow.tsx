@@ -3,6 +3,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   BrokerOption,
   fetchWorkspaceContext,
@@ -56,6 +58,23 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
     ...EMPTY_FORM,
     ...(defaultAgentFor ? { agentFor: defaultAgentFor } : {}),
   }));
+  const { openF2Master } = useF2Navigation();
+
+  const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key !== 'F2') return;
+    e.preventDefault();
+    openF2Master({
+      fieldKind: kind,
+      returnFocusId: e.currentTarget.id || undefined,
+      onSelectCreated: (rec) => {
+        if (kind === 'city') {
+          const name = String(rec.name ?? '');
+          if (name) setForm((prev) => ({ ...prev, city: name }));
+        }
+        onStatusToast(`Saved ${kind} in Master and resumed Agent Master.`);
+      },
+    });
+  };
 
   useEffect(() => {
     if (defaultAgentFor && !editingId) {
@@ -271,7 +290,7 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
         />
         <div className="p-3 sm:p-4 flex-1 min-h-0 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 content-start">
           <FormField id="am-name" label="Agent Name *" value={form.name} onChange={update('name')} highlight className="sm:col-span-2" />
-          <FormField id="am-city" label="City *" value={form.city} onChange={update('city')} optionItems={cityOptions} emptyOptionLabel="Select City..." />
+          <FormField id="am-city" label="City (F2) *" value={form.city} onChange={update('city')} optionItems={cityOptions} emptyOptionLabel="Select City..." onKeyDown={openF2OnKey('city')} hintTitle="Press F2 to open City Master" />
           <FormField id="am-for" label="Agent For *" value={form.agentFor} onChange={update('agentFor')} optionItems={agentForOptions} emptyOptionLabel="Select Agent For..." />
 
           <FormField id="am-addr1" label="Address" value={form.address} onChange={update('address')} className="sm:col-span-2 xl:col-span-4" />

@@ -15,6 +15,7 @@ import { MasterRecordRow, SavedMasterRecordsModal } from './SavedMasterRecordsMo
 interface CategoryMasterWindowProps {
   onClose: () => void;
   onStatusToast: (message: string) => void;
+  onRecordSaved?: (item: Record<string, unknown>) => void;
 }
 
 const EMPTY_FORM = {
@@ -25,6 +26,7 @@ const EMPTY_FORM = {
 export const CategoryMasterWindow: React.FC<CategoryMasterWindowProps> = ({
   onClose,
   onStatusToast,
+  onRecordSaved,
 }) => {
   const [ctx, setCtx] = useState<WorkspaceContextData | null>(() => getCachedWorkspaceContext());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,6 +97,7 @@ export const CategoryMasterWindow: React.FC<CategoryMasterWindowProps> = ({
       }
 
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(
         editingId
           ? `Updated Category "${form.name.trim().toUpperCase()}" in database.`
@@ -125,6 +128,7 @@ export const CategoryMasterWindow: React.FC<CategoryMasterWindowProps> = ({
         throw new Error(data.error || 'Failed to delete Category.');
       }
       await fetchWorkspaceContext(true);
+      onRecordSaved?.(data.item as Record<string, unknown>);
       onStatusToast(`Deleted Category "${form.name}" from database.`);
       resetForm();
     } catch (err) {

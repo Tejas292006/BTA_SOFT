@@ -1047,6 +1047,19 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
                 returnFocusId: cellId,
                 onSelectCreated: (rec) => applyF2Selection('cut', rec, rowId),
               });
+            } else if (key === 'qtyType') {
+              e.preventDefault();
+              openF2Master({
+                fieldKind: 'unit',
+                returnFocusId: cellId,
+                onSelectCreated: (rec) => {
+                  const code = String(rec.code ?? rec.name ?? '');
+                  if (code) {
+                    setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, qtyType: code } : r)));
+                  }
+                  onStatusToast('Saved unit in Master and resumed Finish Offer.');
+                },
+              });
             } else if (key === 'rateOn') {
               e.preventDefault();
               openF2Master({

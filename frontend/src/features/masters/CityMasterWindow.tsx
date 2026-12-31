@@ -3,6 +3,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   CityOption,
   fetchWorkspaceContext,
@@ -37,6 +39,26 @@ export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const { openF2Master } = useF2Navigation();
+
+  const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key !== 'F2') return;
+    e.preventDefault();
+    openF2Master({
+      fieldKind: kind,
+      returnFocusId: e.currentTarget.id || undefined,
+      onSelectCreated: (rec) => {
+        if (kind === 'state') {
+          setForm((prev) => ({
+            ...prev,
+            stateId: String(rec.id ?? prev.stateId),
+            state: String(rec.name ?? prev.state),
+          }));
+        }
+        onStatusToast(`Saved ${kind} in Master and resumed City Master.`);
+      },
+    });
+  };
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -229,11 +251,13 @@ export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
             />
             <FormField
               id="city-state"
-              label="State Name *"
+              label="State Name (F2) *"
               value={form.stateId || form.state}
               onChange={handleStateChange}
               optionItems={stateOptions}
               emptyOptionLabel="Select State..."
+              onKeyDown={openF2OnKey('state')}
+              hintTitle="Press F2 to open State Master"
               className="sm:col-span-2"
             />
             <FormField

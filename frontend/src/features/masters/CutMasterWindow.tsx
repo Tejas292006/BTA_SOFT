@@ -3,6 +3,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { FormField, SelectOptionItem } from '../../components/ui/FormField';
 import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/WorkspaceActionBar';
+import { F2FieldKind } from '../../config/navigation';
+import { useF2Navigation } from '../../lib/f2Context';
 import {
   CutOption,
   fetchWorkspaceContext,
@@ -46,6 +48,29 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const { openF2Master } = useF2Navigation();
+
+  const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.key !== 'F2') return;
+    e.preventDefault();
+    openF2Master({
+      fieldKind: kind,
+      returnFocusId: e.currentTarget.id || undefined,
+      onSelectCreated: (rec) => {
+        if (kind === 'category') {
+          setForm((prev) => ({
+            ...prev,
+            categoryId: String(rec.id ?? prev.categoryId),
+            categoryName: String(rec.name ?? prev.categoryName),
+          }));
+        } else if (kind === 'unit') {
+          const code = String(rec.code ?? rec.name ?? '');
+          if (code) setForm((prev) => ({ ...prev, unit: code }));
+        }
+        onStatusToast(`Saved ${kind} in Master and resumed Cut Master.`);
+      },
+    });
+  };
 
   useEffect(() => {
     const unsub = subscribeWorkspaceContext(setCtx);
@@ -250,20 +275,24 @@ export const CutMasterWindow: React.FC<CutMasterWindowProps> = ({
             />
             <FormField
               id="cut-category"
-              label="Category Master"
+              label="Category Master (F2)"
               value={form.categoryId || form.categoryName}
               onChange={handleCategoryChange}
               optionItems={categoryOptions}
               emptyOptionLabel="Select Category..."
+              onKeyDown={openF2OnKey('category')}
+              hintTitle="Press F2 to open Category Master"
               className="sm:col-span-2"
             />
             <FormField
               id="cut-unit"
-              label="Unit *"
+              label="Unit (F2) *"
               value={form.unit}
               onChange={update('unit')}
               options={CUT_UNIT_OPTIONS}
               emptyOptionLabel="Select Unit..."
+              onKeyDown={openF2OnKey('unit')}
+              hintTitle="Press F2 to open Unit Master"
             />
             <FormField
               id="cut-type"
