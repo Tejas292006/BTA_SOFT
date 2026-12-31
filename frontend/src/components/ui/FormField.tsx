@@ -24,6 +24,14 @@ interface FormFieldProps {
   hintTitle?: string;
 }
 
+const FORM_SELECT_CHEVRON_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")",
+  backgroundRepeat: 'no-repeat',
+  backgroundPosition: 'right 6px center',
+  backgroundSize: '10px 10px',
+};
+
 /**
  * Clean modern form control supporting text/date input or select dropdown with optional trailing action.
  */
@@ -88,9 +96,10 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={value}
             disabled={readOnly}
             title={effectiveTitle}
+            style={FORM_SELECT_CHEVRON_STYLE}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
-            className={`${baseInput} flex-1 min-w-0 pl-1 pr-3.5`}
+            className={`${baseInput} appearance-none flex-1 min-w-0 pl-1.5 pr-5`}
           >
             {emptyOptionLabel !== undefined && (
               <option value="">{emptyOptionLabel}</option>
