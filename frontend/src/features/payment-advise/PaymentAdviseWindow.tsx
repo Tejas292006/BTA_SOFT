@@ -8,7 +8,6 @@ import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/Works
 import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
-  applyCreatedMasterToCache,
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
@@ -18,7 +17,6 @@ import {
   SupplierOption,
   updateCachedEntryNumbers,
 } from '../../lib/workspaceStore';
-import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from '../finish-offer/QuickMasterModal';
 import {
   OrderBillDto,
   OrderPaymentSettlementCard,
@@ -141,14 +139,13 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   const [paymentModesMaster, setPaymentModesMaster] = useState<PaymentModeOption[]>(
     () => initialCache?.paymentModes ?? [],
   );
-  const [cities, setCities] = useState<string[]>(() => initialCache?.cities ?? []);
+  const [, setCities] = useState<string[]>(() => initialCache?.cities ?? []);
 
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [isLoadingContext, setIsLoadingContext] = useState(!initialCache);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
   const { openF2Master } = useF2Navigation();
 
@@ -167,8 +164,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
   const openF2OnKey = (kind: F2FieldKind) =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key === 'F2') {
+      if (e.key === 'F2' || e.code === 'F2') {
         e.preventDefault();
+        e.stopPropagation();
         openF2Master({
           fieldKind: kind,
           returnFocusId: e.currentTarget.id || undefined,
@@ -965,35 +963,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     }
   };
 
-  const handleQuickMasterCreated = (kind: MasterEntityKind, record: CreatedMasterRecord) => {
-    const updated = applyCreatedMasterToCache(kind, record);
-    if (updated) {
-      setParties(updated.parties);
-      setSuppliers(updated.suppliers);
-      setCities(updated.cities);
-    }
-    if (kind === 'party') {
-      setForm((prev) => ({ ...prev, partyId: record.id }));
-    } else if (kind === 'supplier') {
-      setForm((prev) => ({ ...prev, supplierId: record.id }));
-    }
-    onStatusToast(`Created ${kind === 'party' ? 'Party' : 'Supplier'} "${record.name}".`);
-  };
-
-  const createPlusButton = (kind: MasterEntityKind, label: string) => (
-    <button
-      type="button"
-      title={`Create new ${label}`}
-      aria-label={`Create new ${label}`}
-      onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-    >
-      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
-        add
-      </span>
-    </button>
-  );
-
   return (
     <div className="h-full flex flex-col gap-1.5 min-h-0">
       {errorMessage && (
@@ -1064,7 +1033,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               onChange={(val) => handlePartyOrSupplierSelect(val, form.supplierId)}
               optionItems={partySelectOptions}
               emptyOptionLabel="Select Party..."
-              actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
               className="col-span-2"
@@ -1076,7 +1044,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               onChange={(val) => handlePartyOrSupplierSelect(form.partyId, val)}
               optionItems={supplierSelectOptions}
               emptyOptionLabel="Select Supplier..."
-              actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
               className="col-span-2"
@@ -1298,15 +1265,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         isBusy={isSaving}
         onAction={handleAction}
       />
-
-      {quickModalKind && (
-        <QuickMasterModal
-          kind={quickModalKind}
-          existingCities={cities}
-          onClose={() => setQuickModalKind(null)}
-          onCreated={handleQuickMasterCreated}
-        />
-      )}
 
       <SavedPaymentAdvisesModal
         isOpen={isSavedModalOpen}

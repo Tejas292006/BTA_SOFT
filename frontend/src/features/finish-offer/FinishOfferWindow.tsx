@@ -9,13 +9,11 @@ import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
   computeAmountByRateOn,
-  computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
   RATE_ON_OPTIONS,
 } from '../../lib/calcUtils';
 import {
-  applyCreatedMasterToCache,
   BrokerOption,
   CutOption,
   fetchWorkspaceContext,
@@ -26,14 +24,11 @@ import {
   PartyOption,
   subscribeWorkspaceContext,
   SupplierOption,
-  toPartyOptionFromRecord,
-  toSupplierOptionFromRecord,
   TransportOption,
   UnitOption,
   updateCachedEntryNumbers,
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
-import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from './QuickMasterModal';
 import { SavedOfferDto, SavedOffersModal } from './SavedOffersModal';
 
 interface FinishOfferRow {
@@ -122,7 +117,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
   const [isSavedOffersOpen, setIsSavedOffersOpen] = useState(false);
   const { openF2Master } = useF2Navigation();
 
@@ -200,8 +194,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
 
   const openF2OnKey = (kind: F2FieldKind, rowId?: string, termIdx?: number) =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key === 'F2') {
+      if (e.key === 'F2' || e.code === 'F2') {
         e.preventDefault();
+        e.stopPropagation();
         openF2Master({
           fieldKind: kind,
           returnFocusId: e.currentTarget.id || undefined,
@@ -435,7 +430,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       { key: 'sno', header: '#', widthClass: 'w-[3%]', readOnly: true, tabular: true },
       {
         key: 'itemName',
-        header: 'Item Name',
+        header: 'Item Name *',
         widthClass: 'w-[21%]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier',
@@ -443,9 +438,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       { key: 'categoryName', header: 'Category', widthClass: 'w-[10%]', readOnly: true },
       {
         key: 'cut',
-        header: 'Cut',
+        header: 'Cut *',
         widthClass: 'w-[10%]',
-        emptyOptionLabel: 'Cut...',
+        emptyOptionLabel: 'Cut *',
         getOptionItems: (row) => {
           const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
           const list = filtered.map((c) => ({ value: c.name, label: c.name }));
@@ -457,18 +452,18 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       },
       { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
       { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Qty', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'quantity', header: 'Qty *', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'qtyType',
-        header: 'Qty Type',
+        header: 'Qty Type *',
         widthClass: 'w-[8.5%]',
         optionItems: qtyTypeSelectOptions,
         emptyOptionLabel: 'Type',
       },
-      { key: 'rate', header: 'Rate', widthClass: 'w-[7.5%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate *', widthClass: 'w-[7.5%]', align: 'right', tabular: true, placeholder: '0.00' },
       {
         key: 'rateOn',
-        header: 'Rate On',
+        header: 'Rate On *',
         widthClass: 'w-[8%]',
         optionItems: unitSelectOptions,
         emptyOptionLabel: 'Unit',
@@ -510,38 +505,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     });
   };
 
-  const handleMasterCreated = (kind: MasterEntityKind, record: CreatedMasterRecord) => {
-    applyCreatedMasterToCache(kind, record);
-    const cityUpper = record.city ? record.city.toUpperCase() : null;
-    if (cityUpper) {
-      setCities((prev) =>
-        prev.includes(cityUpper) ? prev : [...prev, cityUpper].sort((a, b) => a.localeCompare(b)),
-      );
-    }
-
-    if (kind === 'party') {
-      const newParty = toPartyOptionFromRecord(record);
-      setParties((prev) => [...prev, newParty].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({
-        ...prev,
-        partyId: record.id,
-        despatch: cityUpper ?? prev.despatch,
-        transportId: record.defaultTransportId ?? prev.transportId,
-        agentId: record.defaultAgentId ?? prev.agentId,
-      }));
-      onStatusToast(`Party "${record.name}" created and selected.`);
-    } else {
-      const newSupplier = toSupplierOptionFromRecord(record);
-      setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({
-        ...prev,
-        supplierId: record.id,
-        suppAgentId: record.defaultSuppAgentId ?? prev.suppAgentId,
-      }));
-      onStatusToast(`Supplier "${record.name}" created and selected.`);
-    }
-  };
-
   const handleCellChange = (rowId: string, key: keyof FinishOfferRow, value: string) => {
     setRows((prev) =>
       prev.map((row) => {
@@ -564,12 +527,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             if (updated.cut && allowedCuts.length > 0 && !allowedCuts.some((c) => c.name === updated.cut)) {
               updated.cut = '';
             }
-          }
-        }
-        if (key === 'cut' || key === 'pcs') {
-          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
-          if (calcMeters !== null) {
-            updated.quantity = calcMeters;
           }
         }
         if (key === 'qtyType' && ['METER', 'PCS', 'KG'].includes(value.toUpperCase())) {
@@ -685,29 +642,42 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     onStatusToast(`Loaded Finish Offer #${offer.entryNo} for editing.`);
   };
 
+  const focusField = (fieldId: string) => {
+    window.setTimeout(() => {
+      const el = document.getElementById(fieldId);
+      if (el && typeof el.focus === 'function') {
+        el.focus();
+      }
+    }, 0);
+  };
+
   const handleSaveEntry = async () => {
     if (!form.partyId) {
       const msg = 'Party Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('party-name');
       return;
     }
     if (!form.supplierId) {
       const msg = 'Supplier Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('supplier-name');
       return;
     }
     if (!form.transportId) {
       const msg = 'Transport is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('transport');
       return;
     }
     if (!form.despatch.trim()) {
       const msg = 'Despatch is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('despatch');
       return;
     }
 
@@ -717,12 +687,18 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         r.cut.trim() ||
         r.quantity.trim() ||
         r.rate.trim() ||
-        r.pcs.trim(),
+        r.pcs.trim() ||
+        r.shadeDet.trim() ||
+        r.remark.trim(),
     );
     if (filledRows.length === 0) {
       const msg = 'At least one Order line item is required.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      if (rows[0]) {
+        setSelectedRowId(rows[0].id);
+        focusField(`cell-${rows[0].id}-itemName`);
+      }
       return;
     }
     for (let i = 0; i < filledRows.length; i += 1) {
@@ -732,36 +708,48 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         const msg = `${rowLabel}: Item Name is compulsory.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-itemName`);
         return;
       }
       if (!r.cut.trim()) {
-        const msg = `${rowLabel}: Cut is compulsory.`;
+        const msg = `${rowLabel}: Cut is compulsory and cannot be skipped.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-cut`);
         return;
       }
       if (!(parseFloat(r.quantity) > 0)) {
         const msg = `${rowLabel}: Quantity must be greater than 0.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-quantity`);
         return;
       }
       if (!r.qtyType.trim()) {
         const msg = `${rowLabel}: Quantity Type is compulsory.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-qtyType`);
         return;
       }
       if (!(parseFloat(r.rate) > 0)) {
         const msg = `${rowLabel}: Rate must be greater than 0.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-rate`);
         return;
       }
       if (!r.rateOn.trim()) {
         const msg = `${rowLabel}: Rate On is compulsory.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedRowId(r.id);
+        focusField(`cell-${r.id}-rateOn`);
         return;
       }
     }
@@ -886,20 +874,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     }
   };
 
-  const createPlusButton = (kind: MasterEntityKind, label: string) => (
-    <button
-      type="button"
-      title={`Create new ${label}`}
-      aria-label={`Create new ${label}`}
-      onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-    >
-      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
-        add
-      </span>
-    </button>
-  );
-
   return (
     <div className="h-full flex flex-col gap-1.5 min-h-0">
       {errorMessage && (
@@ -979,7 +953,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               onChange={handlePartyChange}
               optionItems={partySelectOptions}
               emptyOptionLabel="Select Party..."
-              actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
               className="sm:col-span-2"
@@ -991,7 +964,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               onChange={handleSupplierChange}
               optionItems={supplierSelectOptions}
               emptyOptionLabel="Select Supplier..."
-              actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
               className="sm:col-span-2"
@@ -1098,7 +1070,9 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           onSelectRow={setSelectedRowId}
           onCellChange={handleCellChange}
           onCellKeyDown={(rowId, key, e) => {
-            if (e.key !== 'F2') return;
+            if (e.key !== 'F2' && e.code !== 'F2') return;
+            e.preventDefault();
+            e.stopPropagation();
             const cellId = `cell-${rowId}-${String(key)}`;
             if (key === 'itemName') {
               e.preventDefault();
@@ -1177,13 +1151,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         showPrint
         isBusy={isSaving}
         onAction={handleAction}
-      />
-
-      <QuickMasterModal
-        kind={quickModalKind}
-        existingCities={cities}
-        onClose={() => setQuickModalKind(null)}
-        onCreated={handleMasterCreated}
       />
 
       <SavedOffersModal

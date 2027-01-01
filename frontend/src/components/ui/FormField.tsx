@@ -80,6 +80,40 @@ export const FormField: React.FC<FormFieldProps> = ({
       : selectedLabel
     : hintTitle;
 
+  const hasF2Shortcut = Boolean(onKeyDown && label.includes('(F2)'));
+  const triggerF2FromLabel = () => {
+    if (!onKeyDown) return;
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
+    if (!el) return;
+    el.focus();
+    const synthetic = {
+      key: 'F2',
+      code: 'F2',
+      preventDefault: () => {},
+      stopPropagation: () => {},
+      currentTarget: el,
+      target: el,
+    } as unknown as React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>;
+    onKeyDown(synthetic);
+  };
+
+  const labelContent = hasF2Shortcut ? (
+    <span className="inline-flex items-center gap-1 min-w-0">
+      <span className="truncate">{label.replace(/\s*\(F2\)/g, '')}</span>
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={triggerF2FromLabel}
+        title={hintTitle || 'Press F2 to open Master'}
+        className="shrink-0 rounded border border-brand-200 bg-brand-50 px-1 py-0 text-[8.5px] font-bold leading-tight text-brand-700 hover:bg-brand-100 cursor-pointer"
+      >
+        F2
+      </button>
+    </span>
+  ) : (
+    label
+  );
+
   return (
     <div className={`flex flex-col gap-0.5 min-w-0 ${className}`}>
       <label
@@ -87,7 +121,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         title={label}
         className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-600 leading-none truncate"
       >
-        {label}
+        {labelContent}
       </label>
       <div className="flex items-center gap-1 min-w-0">
         {normalizedOptions ? (

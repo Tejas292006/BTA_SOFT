@@ -103,8 +103,7 @@ async function normalizeOfferItems(
     const cutRaw = cleanStr(row.cutName ?? row.cut);
     const parsedCut = toNullableNumber(cutRaw);
     const pcs = toNumber(row.pcs, 0);
-    const rawQty = toNumber(row.quantity, 0);
-    const quantity = rawQty > 0 ? rawQty : parsedCut !== null && pcs > 0 ? Number((parsedCut * pcs).toFixed(2)) : 0;
+    const quantity = toNumber(row.quantity, 0);
     const kgs = toNumber(row.kgs, 0);
     const rate = toNumber(row.rate, 0);
     const rateOn = toUnitType(row.rateOn ?? row.qtyType ?? 'METER');

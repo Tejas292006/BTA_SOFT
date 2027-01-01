@@ -61,8 +61,9 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
   const { openF2Master } = useF2Navigation();
 
   const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-    if (e.key !== 'F2') return;
+    if (e.key !== 'F2' && e.code !== 'F2') return;
     e.preventDefault();
+    e.stopPropagation();
     openF2Master({
       fieldKind: kind,
       returnFocusId: e.currentTarget.id || undefined,

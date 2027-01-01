@@ -73,8 +73,9 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
   const { openF2Master } = useF2Navigation();
 
   const openF2OnKey = (kind: F2FieldKind) => (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-    if (e.key !== 'F2') return;
+    if (e.key !== 'F2' && e.code !== 'F2') return;
     e.preventDefault();
+    e.stopPropagation();
     openF2Master({
       fieldKind: kind,
       returnFocusId: e.currentTarget.id || undefined,
@@ -386,16 +387,6 @@ export const ItemMasterWindow: React.FC<ItemMasterWindowProps> = ({
                     emptyOptionLabel="Select Mill..."
                     onKeyDown={openF2OnKey('supplier')}
                     hintTitle="Press F2 to open Supplier Master"
-                    actionSlot={
-                      <button
-                        type="button"
-                        title="Add new Mill Name"
-                        onClick={() => setAddingMill(true)}
-                        className="h-[34px] px-2.5 rounded-md border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-medium whitespace-nowrap"
-                      >
-                        + Mill
-                      </button>
-                    }
                   />
                 )}
               </div>

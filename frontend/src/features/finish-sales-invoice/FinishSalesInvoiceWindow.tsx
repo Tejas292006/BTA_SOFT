@@ -9,13 +9,11 @@ import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
   computeAmountByRateOn,
-  computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
   RATE_ON_OPTIONS,
 } from '../../lib/calcUtils';
 import {
-  applyCreatedMasterToCache,
   BrokerOption,
   CutOption,
   fetchWorkspaceContext,
@@ -28,14 +26,11 @@ import {
   subscribeWorkspaceContext,
   SundryMasterOption,
   SupplierOption,
-  toPartyOptionFromRecord,
-  toSupplierOptionFromRecord,
   TransportOption,
   UnitOption,
   updateCachedEntryNumbers,
   WorkspaceDefaults,
 } from '../../lib/workspaceStore';
-import { CreatedMasterRecord, MasterEntityKind, QuickMasterModal } from '../finish-offer/QuickMasterModal';
 import { PendingOfferItemDto, PendingOffersCard } from './PendingOffersCard';
 import { SavedInvoiceDto, SavedInvoicesModal } from './SavedInvoicesModal';
 
@@ -171,7 +166,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [quickModalKind, setQuickModalKind] = useState<MasterEntityKind | null>(null);
   const [isSavedInvoicesOpen, setIsSavedInvoicesOpen] = useState(false);
   const { openF2Master } = useF2Navigation();
 
@@ -255,8 +249,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const openF2OnKey = (kind: F2FieldKind, rowId?: string) =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key === 'F2') {
+      if (e.key === 'F2' || e.code === 'F2') {
         e.preventDefault();
+        e.stopPropagation();
         openF2Master({
           fieldKind: kind,
           returnFocusId: e.currentTarget.id || undefined,
@@ -583,7 +578,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       { key: 'caseNo', header: 'Case', widthClass: 'w-[5.5%]', placeholder: 'Case' },
       {
         key: 'itemName',
-        header: 'Item Name',
+        header: 'Item Name *',
         widthClass: 'w-[17.5%]',
         optionItems: itemSelectOptions,
         emptyOptionLabel: selectedSupplierName ? 'Item...' : 'Supplier',
@@ -592,9 +587,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       { key: 'bales', header: 'Bale', widthClass: 'w-[4.2%]', align: 'right', tabular: true, placeholder: '0' },
       {
         key: 'cut',
-        header: 'Cut',
+        header: 'Cut *',
         widthClass: 'w-[9.5%]',
-        emptyOptionLabel: 'Cut',
+        emptyOptionLabel: 'Cut *',
         getOptionItems: (row) => {
           const filtered = filterCutsByCategory(cutsMaster, row.categoryName);
           const list = filtered.map((c) => ({ value: c.name, label: c.name }));
@@ -670,38 +665,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       }
       return next;
     });
-  };
-
-  const handleMasterCreated = (kind: MasterEntityKind, record: CreatedMasterRecord) => {
-    applyCreatedMasterToCache(kind, record);
-    const cityUpper = record.city ? record.city.toUpperCase() : null;
-    if (cityUpper) {
-      setCities((prev) =>
-        prev.includes(cityUpper) ? prev : [...prev, cityUpper].sort((a, b) => a.localeCompare(b)),
-      );
-    }
-
-    if (kind === 'party') {
-      const newParty = toPartyOptionFromRecord(record);
-      setParties((prev) => [...prev, newParty].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({
-        ...prev,
-        partyId: record.id,
-        despatch: cityUpper ?? prev.despatch,
-        transportId: record.defaultTransportId ?? prev.transportId,
-        agentId: record.defaultAgentId ?? prev.agentId,
-      }));
-      onStatusToast(`Party "${record.name}" created and selected.`);
-    } else {
-      const newSupplier = toSupplierOptionFromRecord(record);
-      setSuppliers((prev) => [...prev, newSupplier].sort((a, b) => a.name.localeCompare(b.name)));
-      setForm((prev) => ({
-        ...prev,
-        supplierId: record.id,
-        suppAgentId: record.defaultSuppAgentId ?? prev.suppAgentId,
-      }));
-      onStatusToast(`Supplier "${record.name}" created and selected.`);
-    }
   };
 
   const totals = useMemo(() => {
@@ -918,12 +881,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             }
           }
         }
-        if (key === 'cut' || key === 'pcs') {
-          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
-          if (calcMeters !== null) {
-            updated.meters = calcMeters;
-          }
-        }
         if (
           key === 'itemName' ||
           key === 'cut' ||
@@ -1072,53 +1029,72 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     onStatusToast(`Loaded Finish Sales Invoice #${inv.entryNo} for editing.`);
   };
 
+  const focusField = (fieldId: string) => {
+    window.setTimeout(() => {
+      const el = document.getElementById(fieldId);
+      if (el && typeof el.focus === 'function') {
+        el.focus();
+      }
+    }, 0);
+  };
+
   const handleSaveEntry = async () => {
     if (!form.billDate.trim()) {
       const msg = 'Bill Date is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-date');
       return;
     }
     if (!form.partyId) {
       const msg = 'Party Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-party');
       return;
     }
     if (!form.supplierId) {
       const msg = 'Supplier Name is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-supp');
       return;
     }
     if (!form.suppBillNo.trim()) {
       const msg = 'Supplier Bill No. is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-supp-bill');
       return;
     }
     if (!form.despatch.trim()) {
       const msg = 'Despatch is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-despatch');
       return;
     }
     if (!form.transportId) {
       const msg = 'Transport is compulsory.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-transport');
       return;
     }
     if (!(parseFloat(form.totalBales) > 0)) {
       const msg = 'Total Bales is compulsory and must be greater than 0.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      focusField('inv-bales');
       return;
     }
 
     const filledItems = items.filter(
       (r) =>
+        r.offerNo.trim() ||
+        r.caseNo.trim() ||
         r.itemName.trim() ||
+        r.bales.trim() ||
         r.cut.trim() ||
         r.meters.trim() ||
         r.pcs.trim() ||
@@ -1126,9 +1102,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         r.rate.trim(),
     );
     if (filledItems.length === 0) {
-      const msg = 'At least one Invoice line item is required.';
+      const msg = 'At least one Invoice line item (with Item Name & Cut) is required.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      if (items[0]) {
+        setSelectedItemId(items[0].id);
+        focusField(`cell-${items[0].id}-itemName`);
+      }
       return;
     }
     for (let i = 0; i < filledItems.length; i += 1) {
@@ -1138,12 +1118,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         const msg = `${rowLabel}: Item Name is compulsory.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedItemId(r.id);
+        focusField(`cell-${r.id}-itemName`);
         return;
       }
       if (!r.cut.trim()) {
-        const msg = `${rowLabel}: Cut is compulsory.`;
+        const msg = `${rowLabel}: Cut is compulsory and cannot be skipped.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedItemId(r.id);
+        focusField(`cell-${r.id}-cut`);
         return;
       }
     }
@@ -1294,20 +1278,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     }
   };
 
-  const createPlusButton = (kind: MasterEntityKind, label: string) => (
-    <button
-      type="button"
-      title={`Create new ${label}`}
-      aria-label={`Create new ${label}`}
-      onClick={() => setQuickModalKind(kind)}
-      className="h-7 w-7 rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300 inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-    >
-      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
-        add
-      </span>
-    </button>
-  );
-
   const selectedPartyLabel =
     parties.find((p) => p.id === form.partyId)?.name ?? 'New Invoice';
 
@@ -1368,7 +1338,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={handlePartyChange}
               optionItems={partySelectOptions}
               emptyOptionLabel="Select Party..."
-              actionSlot={createPlusButton('party', 'Party')}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
               className="col-span-2"
@@ -1380,7 +1349,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={handleSupplierChange}
               optionItems={supplierSelectOptions}
               emptyOptionLabel="Select Supplier..."
-              actionSlot={createPlusButton('supplier', 'Supplier')}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
               className="col-span-2"
@@ -1582,7 +1550,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           onSelectRow={setSelectedItemId}
           onCellChange={handleItemChange}
           onCellKeyDown={(rowId, key, e) => {
-            if (e.key !== 'F2') return;
+            if (e.key !== 'F2' && e.code !== 'F2') return;
+            e.preventDefault();
+            e.stopPropagation();
             const cellId = `cell-${rowId}-${String(key)}`;
             if (key === 'itemName') {
               e.preventDefault();
@@ -1652,8 +1622,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onSelectRow={setSelectedSundryId}
               onCellChange={handleSundryChange}
               onCellKeyDown={(rowId, key, e) => {
-                if (e.key === 'F2' && key === 'sundryName') {
+                if ((e.key === 'F2' || e.code === 'F2') && key === 'sundryName') {
                   e.preventDefault();
+                  e.stopPropagation();
                   openF2Master({
                     fieldKind: 'sundry',
                     returnFocusId: `cell-${rowId}-${String(key)}`,
@@ -1713,13 +1684,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         showPrint
         isBusy={isSaving}
         onAction={handleAction}
-      />
-
-      <QuickMasterModal
-        kind={quickModalKind}
-        existingCities={cities}
-        onClose={() => setQuickModalKind(null)}
-        onCreated={handleMasterCreated}
       />
 
       <SavedInvoicesModal
