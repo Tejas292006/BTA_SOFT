@@ -498,8 +498,9 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const gst5 = Number((grossAmount * 0.05).toFixed(2));
-    const rawNet = grossAmount + gst5 + sundryDelta + otherCommAmt;
+    const taxableTotal = Number((grossAmount + sundryDelta + otherCommAmt).toFixed(2));
+    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
+    const rawNet = taxableTotal + gst5;
     const netAmount = Math.round(rawNet);
     if (!(netAmount > 0)) {
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });
@@ -705,8 +706,9 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const gst5 = Number((grossAmount * 0.05).toFixed(2));
-    const rawNet = grossAmount + gst5 + sundryDelta + otherCommAmt;
+    const taxableTotal = Number((grossAmount + sundryDelta + otherCommAmt).toFixed(2));
+    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
+    const rawNet = taxableTotal + gst5;
     const netAmount = Math.round(rawNet);
     if (!(netAmount > 0)) {
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });

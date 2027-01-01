@@ -674,13 +674,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     const pcs = items.reduce((s, r) => s + (parseFloat(r.pcs) || 0), 0);
     const meters = items.reduce((s, r) => s + (parseFloat(r.meters) || 0), 0);
     const gross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    const gst5 = Number((gross * 0.05).toFixed(2));
     const sundryDelta = sundryRows.reduce((s, r) => {
       const val = parseFloat(r.amount) || 0;
       return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
     }, 0);
     const comm = parseFloat(otherCommAmt) || 0;
-    const rawNet = gross + gst5 + sundryDelta + comm;
+    const taxableTotal = Number((gross + sundryDelta + comm).toFixed(2));
+    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
+    const rawNet = taxableTotal + gst5;
     const rounded = Math.round(rawNet);
     const roundOff = rounded - rawNet;
 
@@ -688,6 +689,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       pcs: pcs.toFixed(0),
       meters: meters.toFixed(2),
       gross: gross.toFixed(2),
+      totalAmount: taxableTotal.toFixed(2),
       gst5: gst5.toFixed(2),
       sundryDelta: sundryDelta.toFixed(2),
       roundOff: roundOff.toFixed(2),
@@ -1562,7 +1564,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                   Mtr: <strong className="font-mono text-slate-900">{totals.meters}</strong>
                 </span>
                 <span className="text-slate-500">
-                  Total Amount: <strong className="font-mono text-slate-900">₹{totals.gross}</strong>
+                  Total Amount: <strong className="font-mono text-slate-900">₹{totals.totalAmount}</strong>
                 </span>
                 <span className="text-slate-500">
                   GST 5%: <strong className="font-mono text-emerald-700">₹{totals.gst5}</strong>
@@ -1689,15 +1691,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             <div className="pt-1 border-t border-slate-100 grid grid-cols-4 gap-1.5 text-[10.5px]">
               <div>
                 <div className="text-slate-500 truncate">Total Amt</div>
-                <div className="font-mono font-semibold text-slate-900">₹{totals.gross}</div>
-              </div>
-              <div>
-                <div className="text-slate-500 truncate">GST (5%)</div>
-                <div className="font-mono font-semibold text-emerald-700">₹{totals.gst5}</div>
+                <div className="font-mono font-semibold text-slate-900">₹{totals.totalAmount}</div>
               </div>
               <div>
                 <div className="text-slate-500 truncate">Sundry +/-</div>
                 <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
+              </div>
+              <div>
+                <div className="text-slate-500 truncate">GST (5%)</div>
+                <div className="font-mono font-semibold text-emerald-700">₹{totals.gst5}</div>
               </div>
               <div>
                 <div className="text-slate-500 truncate">Round Off</div>
