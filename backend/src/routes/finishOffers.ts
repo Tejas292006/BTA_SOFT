@@ -264,6 +264,7 @@ finishOffersRouter.get('/pending', async (req: Request, res: Response, next: Nex
           cutName: item.cutName ?? (item.cut !== null ? String(Number(item.cut)) : ''),
           shadeDet: item.shadeDet ?? '',
           pcs: Number(item.pcs),
+          quantity: Number(item.quantity),
           kgs: Number(item.kgs),
           qtyType: item.qtyType,
           rateOn: item.rateOn || item.qtyType,

@@ -785,8 +785,10 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     }
 
     const rawNet = taxableTotal + gstAmount;
-    const rounded = Math.round(rawNet);
-    const roundOff = rounded - rawNet;
+    const floor = Math.floor(rawNet);
+    const frac = Number((rawNet - floor).toFixed(6));
+    const rounded = frac >= 0.5 ? floor + 1 : floor;
+    const roundOff = Number((rounded - rawNet).toFixed(2));
 
     return {
       pcs: pcs.toFixed(0),
@@ -839,15 +841,22 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     snoIndex: number,
   ): InvoiceItemRow => {
     const qty = offerItem.remainingQty;
-    const rawUnit = (offerItem.rateOn || offerItem.qtyType || '').trim().toUpperCase();
-    const isPcs = rawUnit === 'PCS' || rawUnit === 'PIECE' || rawUnit === 'PIECES';
-    const isKg = rawUnit === 'KG' || rawUnit === 'KGS' || rawUnit === 'KILOGRAM';
-    const normalizedRtOn = isPcs ? 'PCS' : isKg ? 'KG' : 'METER';
+    const rawQtyUnit = (offerItem.qtyType || '').trim().toUpperCase();
+    const isQtyPcs = rawQtyUnit === 'PCS' || rawQtyUnit === 'PIECE' || rawQtyUnit === 'PIECES';
+    const isQtyKg = rawQtyUnit === 'KG' || rawQtyUnit === 'KGS' || rawQtyUnit === 'KILOGRAM';
 
-    // Copy offer quantities accurately as entered — do NOT multiply qty * cut
-    const pcsNum = isPcs ? qty : offerItem.pcs > 0 ? offerItem.pcs : 0;
-    const metersNum = !isPcs && !isKg ? qty : 0;
-    const kgsNum = isKg ? qty : (offerItem.kgs ?? 0) > 0 ? Number(offerItem.kgs) : 0;
+    const rawRateUnit = (offerItem.rateOn || offerItem.qtyType || '').trim().toUpperCase();
+    const normalizedRtOn =
+      rawRateUnit === 'PCS' || rawRateUnit === 'PIECE' || rawRateUnit === 'PIECES'
+        ? 'PCS'
+        : rawRateUnit === 'KG' || rawRateUnit === 'KGS' || rawRateUnit === 'KILOGRAM'
+        ? 'KG'
+        : 'METER';
+
+    // Copy original offer values faithfully using qtyType (never multiply qty * cut)
+    const pcsNum = isQtyPcs ? qty : offerItem.pcs > 0 ? offerItem.pcs : 0;
+    const metersNum = !isQtyPcs && !isQtyKg ? qty : 0;
+    const kgsNum = isQtyKg ? qty : (offerItem.kgs ?? 0) > 0 ? Number(offerItem.kgs) : 0;
 
     const pcsStr = pcsNum > 0 ? String(pcsNum) : '';
     const metersStr = metersNum > 0 ? metersNum.toFixed(2) : '';

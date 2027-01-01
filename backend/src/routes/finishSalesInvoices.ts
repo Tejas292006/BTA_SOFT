@@ -379,7 +379,9 @@ function computeInvoiceNetTotals(
         )
       : 0;
   const rawNet = taxableTotal + gstAmount;
-  const netAmount = Math.round(rawNet);
+  const floor = Math.floor(rawNet);
+  const frac = Number((rawNet - floor).toFixed(6));
+  const netAmount = frac >= 0.5 ? floor + 1 : floor;
   const roundOff = Number((netAmount - rawNet).toFixed(2));
   return { taxableTotal, gstAmount, rawNet, netAmount, roundOff };
 }
