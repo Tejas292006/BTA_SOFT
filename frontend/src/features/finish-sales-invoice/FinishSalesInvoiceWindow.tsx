@@ -9,6 +9,7 @@ import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
   computeAmountByRateOn,
+  computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
   RATE_ON_OPTIONS,
@@ -279,6 +280,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       lrNo: '',
       lrDate: initialDate,
       lrThrough: '',
+      manualNetAmount: '',
       totalBales: '0',
       pymtMode: initialCache?.defaults.paymentMode ?? '',
       sideDays: '0',
@@ -327,6 +329,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         lrNo: '',
         lrDate: billDate,
         lrThrough: '',
+        manualNetAmount: '',
         totalBales: '0',
         pymtMode: resolvedDefaults.paymentMode,
         sideDays: '0',
@@ -710,21 +713,23 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     snoIndex: number,
   ): InvoiceItemRow => {
     const qty = offerItem.remainingQty;
-    const isPcs = offerItem.qtyType === 'PCS';
-    const cutNum = offerItem.cut ?? 0;
-    const pcsStr = isPcs
-      ? String(qty)
-      : cutNum > 0
-      ? String(Math.round(qty / cutNum))
-      : offerItem.billedQty === 0 && offerItem.pcs > 0
-      ? String(offerItem.pcs)
-      : '';
-    const metersStr = isPcs
-      ? cutNum > 0
-        ? (qty * cutNum).toFixed(2)
-        : ''
-      : qty.toFixed(2);
-    const amountStr = offerItem.rate > 0 ? (qty * offerItem.rate).toFixed(2) : '';
+    const rawUnit = (offerItem.rateOn || offerItem.qtyType || '').trim().toUpperCase();
+    const isPcs = rawUnit === 'PCS' || rawUnit === 'PIECE' || rawUnit === 'PIECES';
+    const isKg = rawUnit === 'KG' || rawUnit === 'KGS' || rawUnit === 'KILOGRAM';
+    const normalizedRtOn = isPcs ? 'PCS' : isKg ? 'KG' : 'METER';
+
+    // Copy offer quantities accurately as entered — do NOT multiply qty * cut
+    const pcsNum = isPcs ? qty : offerItem.pcs > 0 ? offerItem.pcs : 0;
+    const metersNum = !isPcs && !isKg ? qty : 0;
+    const kgsNum = isKg ? qty : (offerItem.kgs ?? 0) > 0 ? Number(offerItem.kgs) : 0;
+
+    const pcsStr = pcsNum > 0 ? String(pcsNum) : '';
+    const metersStr = metersNum > 0 ? metersNum.toFixed(2) : '';
+    const kgsStr = kgsNum > 0 ? String(kgsNum) : '';
+    const amountStr =
+      offerItem.rate > 0
+        ? computeAmountByRateOn(normalizedRtOn, offerItem.rate, pcsNum, metersNum, kgsNum).toFixed(2)
+        : '';
 
     return {
       id: `inv-offer-${offerItem.offerItemId}-${Date.now()}`,
@@ -740,9 +745,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       cut: offerItem.cutName || (offerItem.cut !== null ? String(offerItem.cut) : ''),
       pcs: pcsStr,
       meters: metersStr,
-      kgs: String((offerItem as PendingOfferItemDto & { kgs?: number }).kgs ?? ''),
+      kgs: kgsStr,
       rate: String(offerItem.rate),
-      rtOn: offerItem.qtyType || defaults.unitCode || 'METER',
+      rtOn: normalizedRtOn,
       cdPercent: '0',
       amount: amountStr,
       forceComplete: 'NO',
@@ -881,6 +886,12 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             }
           }
         }
+        if (key === 'cut' || key === 'pcs') {
+          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
+          if (calcMeters !== null) {
+            updated.meters = calcMeters;
+          }
+        }
         if (
           key === 'itemName' ||
           key === 'cut' ||
@@ -965,6 +976,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       lrNo: inv.lrNo ?? '',
       lrDate: inv.lrDate ? inv.lrDate.slice(0, 10) : '',
       lrThrough: inv.lrThrough ?? '',
+      manualNetAmount: String(Math.round(Number(inv.netAmount ?? 0))),
       totalBales: String(inv.totalBales ?? 0),
       pymtMode: inv.paymentMode || defaults.paymentMode,
       sideDays: String(inv.sideDays ?? 0),
@@ -1132,10 +1144,28 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       }
     }
 
-    if (!(parseFloat(totals.net) > 0)) {
+    const calcNetNum = parseFloat(totals.net) || 0;
+    if (!(calcNetNum > 0)) {
       const msg = 'Net Amount must be greater than 0.';
       setErrorMessage(msg);
       onStatusToast(msg);
+      return;
+    }
+
+    const manualNetTrimmed = form.manualNetAmount.trim();
+    const manualNetNum = parseFloat(manualNetTrimmed);
+    if (!manualNetTrimmed || !Number.isFinite(manualNetNum) || !(manualNetNum > 0)) {
+      const msg = 'Manual Net Amount is compulsory and must be greater than 0.';
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      focusField('inv-manual-net');
+      return;
+    }
+    if (Math.abs(manualNetNum - calcNetNum) >= 0.01) {
+      const msg = `Net Amount mismatch: Manual ₹${manualNetNum.toFixed(2)} must equal calculated Net Amount ₹${calcNetNum.toFixed(2)}.`;
+      setErrorMessage(msg);
+      onStatusToast(msg);
+      focusField('inv-manual-net');
       return;
     }
 
@@ -1187,6 +1217,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           salesManId: form.salesManId || null,
           otherCommRem,
           otherCommAmt,
+          manualNetAmount: form.manualNetAmount,
           items,
           sundries: sundryRows,
         }),
@@ -1425,10 +1456,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               className="col-span-2"
             />
             <FormField
-              id="inv-lr-thru"
-              label="L.R. Through"
-              value={form.lrThrough}
-              onChange={updateField('lrThrough')}
+              id="inv-manual-net"
+              label="Net Amount *"
+              value={form.manualNetAmount}
+              onChange={updateField('manualNetAmount')}
+              placeholder="Enter Net Amt"
+              highlight
+              tabular
               className="col-span-2"
             />
           </div>

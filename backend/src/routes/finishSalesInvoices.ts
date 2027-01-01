@@ -505,6 +505,19 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });
       return;
     }
+    if (body.manualNetAmount !== undefined) {
+      const manualNet = toNumber(body.manualNetAmount, NaN);
+      if (!Number.isFinite(manualNet) || manualNet <= 0) {
+        res.status(400).json({ error: 'Manual Net Amount is compulsory and must be greater than 0.' });
+        return;
+      }
+      if (Math.abs(manualNet - netAmount) >= 0.01) {
+        res.status(400).json({
+          error: `Net Amount mismatch: Manual ₹${manualNet.toFixed(2)} must equal calculated Net Amount ₹${netAmount.toFixed(2)}.`,
+        });
+        return;
+      }
+    }
     const roundOff = Number((netAmount - rawNet).toFixed(2));
 
     const created = await prisma.$transaction(
@@ -698,6 +711,19 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
     if (!(netAmount > 0)) {
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });
       return;
+    }
+    if (body.manualNetAmount !== undefined) {
+      const manualNet = toNumber(body.manualNetAmount, NaN);
+      if (!Number.isFinite(manualNet) || manualNet <= 0) {
+        res.status(400).json({ error: 'Manual Net Amount is compulsory and must be greater than 0.' });
+        return;
+      }
+      if (Math.abs(manualNet - netAmount) >= 0.01) {
+        res.status(400).json({
+          error: `Net Amount mismatch: Manual ₹${manualNet.toFixed(2)} must equal calculated Net Amount ₹${netAmount.toFixed(2)}.`,
+        });
+        return;
+      }
     }
     const roundOff = Number((netAmount - rawNet).toFixed(2));
     const balanceAmount = Number((netAmount - Number(existing.paidAmount)).toFixed(2));
