@@ -95,33 +95,108 @@ const createEmptyItemRow = (index: number, defaultUnit = 'METER'): InvoiceItemRo
   forceComplete: 'NO',
 });
 
+const isGstSundryName = (name: string): boolean => {
+  const upper = name.trim().toUpperCase();
+  return upper === 'ADD GST TAX' || upper === 'GST TAX' || upper.includes('GST');
+};
+
+const REQUIRED_SUNDRY_NAMES = [
+  'CD',
+  'RD',
+  'INSURANCE CHARGES',
+  'OTHER ADD',
+  'OTHER LESS',
+  'ADD GST TAX',
+];
+
 const buildDefaultSundryRows = (sundryMasters: SundryMasterOption[]): SundryRow[] => {
+  const rows: SundryRow[] = [];
+  const usedNames = new Set<string>();
+
+  const pushFromMaster = (s: SundryMasterOption) => {
+    const key = s.name.trim().toUpperCase();
+    if (usedNames.has(key)) return;
+    usedNames.add(key);
+    rows.push({
+      id: `sun-${s.id}-${rows.length}`,
+      sno: String(rows.length + 1),
+      sundryName: s.name,
+      addLess: s.addLess,
+      calcBy: s.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT',
+      calcOn: isGstSundryName(s.name)
+        ? 'NET VALUE'
+        : s.calcOn === 'GROSS_VALUE'
+        ? 'GROSS VALUE'
+        : 'Manual',
+      rateAmt: isGstSundryName(s.name) && Number(s.defaultRateOrAmt) === 0
+        ? '5.00'
+        : Number(s.defaultRateOrAmt).toFixed(2),
+      amount: s.calcBy === 'AMOUNT' ? Number(s.defaultRateOrAmt).toFixed(2) : '0.00',
+    });
+  };
+
+  const pushCustom = (
+    name: string,
+    addLess: 'ADD' | 'LESS',
+    calcBy: 'AMOUNT' | 'PER(%)',
+    calcOn: string,
+    rateAmt: string,
+  ) => {
+    const key = name.trim().toUpperCase();
+    if (usedNames.has(key)) return;
+    usedNames.add(key);
+    rows.push({
+      id: `sun-def-${key.replace(/\s+/g, '-')}-${rows.length}`,
+      sno: String(rows.length + 1),
+      sundryName: name,
+      addLess,
+      calcBy,
+      calcOn,
+      rateAmt,
+      amount: '0.00',
+    });
+  };
+
+  // Start with default masters (CD first if present)
   const defaults = sundryMasters.filter((s) => s.isDefault);
-  const source = defaults.length > 0 ? defaults : sundryMasters.slice(0, 4);
-  if (source.length === 0) {
-    return [
-      {
-        id: `sun-empty-${Date.now()}`,
-        sno: '1',
-        sundryName: '',
-        addLess: 'ADD',
-        calcBy: 'AMOUNT',
-        calcOn: 'Manual',
-        rateAmt: '0.00',
-        amount: '0.00',
-      },
-    ];
+  const cdMasters = defaults.filter((s) => s.name.trim().toUpperCase().includes('CD'));
+  cdMasters.forEach(pushFromMaster);
+  if (cdMasters.length === 0) {
+    const anyCd = sundryMasters.find((s) => s.name.trim().toUpperCase().includes('CD'));
+    if (anyCd) {
+      pushFromMaster(anyCd);
+    } else {
+      pushCustom('CD', 'LESS', 'AMOUNT', 'Manual', '0.00');
+    }
   }
-  return source.map((s, idx) => ({
-    id: `sun-${s.id}-${idx}`,
-    sno: String(idx + 1),
-    sundryName: s.name,
-    addLess: s.addLess,
-    calcBy: s.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT',
-    calcOn: s.calcOn === 'GROSS_VALUE' ? 'GROSS VALUE' : 'Manual',
-    rateAmt: Number(s.defaultRateOrAmt).toFixed(2),
-    amount: s.calcBy === 'AMOUNT' ? Number(s.defaultRateOrAmt).toFixed(2) : '0.00',
-  }));
+
+  // Place RD immediately below CD
+  const rdMaster = sundryMasters.find((s) => s.name.trim().toUpperCase().includes('RD'));
+  if (rdMaster) {
+    pushFromMaster(rdMaster);
+  } else {
+    pushCustom('RD', 'LESS', 'AMOUNT', 'Manual', '0.00');
+  }
+
+  // Include remaining non-GST default masters
+  defaults
+    .filter((s) => !isGstSundryName(s.name))
+    .forEach(pushFromMaster);
+
+  // Ensure Insurance Charges, Other Add, Other Less
+  pushCustom('INSURANCE CHARGES', 'ADD', 'AMOUNT', 'Manual', '0.00');
+  pushCustom('OTHER ADD', 'ADD', 'AMOUNT', 'Manual', '0.00');
+  pushCustom('OTHER LESS', 'LESS', 'AMOUNT', 'Manual', '0.00');
+
+  // Add changeable GST row defaulting to 5%
+  const gstMaster = sundryMasters.find((s) => isGstSundryName(s.name));
+  if (gstMaster) {
+    pushFromMaster(gstMaster);
+  } else {
+    pushCustom('ADD GST TAX', 'ADD', 'PER(%)', 'NET VALUE', '5.00');
+  }
+
+  return rows.map((r, i) => ({ ...r, sno: String(i + 1) }));
 };
 
 export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> = ({
@@ -563,8 +638,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const sundrySelectOptions = useMemo<SelectOptionItem[]>(() => {
     const map = new Map<string, SelectOptionItem>();
+    for (const name of REQUIRED_SUNDRY_NAMES) {
+      map.set(name, { value: name, label: name });
+    }
     for (const s of sundriesMaster) {
-      map.set(s.name, { value: s.name, label: s.name });
+      if (!map.has(s.name)) {
+        map.set(s.name, { value: s.name, label: s.name });
+      }
     }
     for (const r of sundryRows) {
       if (r.sundryName && !map.has(r.sundryName)) {
@@ -632,7 +712,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       },
       { key: 'addLess', header: 'Add/Less', widthClass: 'w-24', options: ['ADD', 'LESS'] },
       { key: 'calcBy', header: 'Calc. By', widthClass: 'w-28', options: ['AMOUNT', 'PER(%)'] },
-      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-28', options: ['Manual', 'GROSS VALUE'] },
+      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-28', options: ['Manual', 'GROSS VALUE', 'NET VALUE'] },
       { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-24', align: 'right', tabular: true },
       { key: 'amount', header: 'Amount', widthClass: 'w-24', align: 'right', tabular: true },
     ],
@@ -674,14 +754,37 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     const pcs = items.reduce((s, r) => s + (parseFloat(r.pcs) || 0), 0);
     const meters = items.reduce((s, r) => s + (parseFloat(r.meters) || 0), 0);
     const gross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    const sundryDelta = sundryRows.reduce((s, r) => {
-      const val = parseFloat(r.amount) || 0;
+
+    const nonGstSundries = sundryRows.filter((r) => !isGstSundryName(r.sundryName));
+    const gstSundries = sundryRows.filter((r) => isGstSundryName(r.sundryName));
+
+    const sundryDelta = nonGstSundries.reduce((s, r) => {
+      const val =
+        r.calcBy === 'PER(%)' && r.calcOn.toUpperCase() === 'GROSS VALUE'
+          ? (gross * (parseFloat(r.rateAmt) || 0)) / 100
+          : parseFloat(r.amount) || 0;
       return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
     }, 0);
-    const comm = parseFloat(otherCommAmt) || 0;
-    const taxableTotal = Number((gross + sundryDelta + comm).toFixed(2));
-    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
-    const rawNet = taxableTotal + gst5;
+
+    const taxableTotal = Number((gross + sundryDelta).toFixed(2));
+
+    let gstRateLabel = '0';
+    let gstAmount = 0;
+    if (gstSundries.length > 0) {
+      gstAmount = gstSundries.reduce((s, r) => {
+        const val =
+          r.calcBy === 'PER(%)'
+            ? (taxableTotal * (parseFloat(r.rateAmt) || 0)) / 100
+            : parseFloat(r.amount) || 0;
+        if (r.calcBy === 'PER(%)') {
+          gstRateLabel = String(parseFloat(r.rateAmt) || 0);
+        }
+        return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
+      }, 0);
+      gstAmount = Number(gstAmount.toFixed(2));
+    }
+
+    const rawNet = taxableTotal + gstAmount;
     const rounded = Math.round(rawNet);
     const roundOff = rounded - rawNet;
 
@@ -690,25 +793,46 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       meters: meters.toFixed(2),
       gross: gross.toFixed(2),
       totalAmount: taxableTotal.toFixed(2),
-      gst5: gst5.toFixed(2),
+      gstRateLabel,
+      gst5: gstAmount.toFixed(2),
       sundryDelta: sundryDelta.toFixed(2),
       roundOff: roundOff.toFixed(2),
       net: rounded.toFixed(2),
     };
-  }, [items, sundryRows, otherCommAmt]);
+  }, [items, sundryRows]);
 
-  const syncSundryGrossPercentages = useCallback((nextItems: InvoiceItemRow[]) => {
-    const nextGross = nextItems.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    setSundryRows((prevSundry) =>
-      prevSundry.map((s) => {
+  const recomputeSundryAmounts = useCallback(
+    (nextItems: InvoiceItemRow[], rawSundry: SundryRow[]): SundryRow[] => {
+      const nextGross = nextItems.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      let nonGstDelta = 0;
+      const afterNonGst = rawSundry.map((s) => {
+        if (isGstSundryName(s.sundryName)) return s;
+        let amtNum = parseFloat(s.amount) || 0;
         if (s.calcBy === 'PER(%)' && s.calcOn.toUpperCase() === 'GROSS VALUE') {
+          amtNum = (nextGross * (parseFloat(s.rateAmt) || 0)) / 100;
+        }
+        nonGstDelta += s.addLess.toUpperCase() === 'LESS' ? -amtNum : amtNum;
+        return { ...s, amount: amtNum.toFixed(2) };
+      });
+      const taxableTotal = nextGross + nonGstDelta;
+      return afterNonGst.map((s) => {
+        if (!isGstSundryName(s.sundryName)) return s;
+        if (s.calcBy === 'PER(%)') {
           const pct = parseFloat(s.rateAmt) || 0;
-          return { ...s, amount: ((nextGross * pct) / 100).toFixed(2) };
+          return { ...s, amount: ((taxableTotal * pct) / 100).toFixed(2) };
         }
         return s;
-      }),
-    );
-  }, []);
+      });
+    },
+    [],
+  );
+
+  const syncSundryGrossPercentages = useCallback(
+    (nextItems: InvoiceItemRow[]) => {
+      setSundryRows((prevSundry) => recomputeSundryAmounts(nextItems, prevSundry));
+    },
+    [recomputeSundryAmounts],
+  );
 
   const buildRowFromOfferItem = (
     offerItem: PendingOfferItemDto,
@@ -926,8 +1050,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const handleSundryChange = (rowId: string, key: keyof SundryRow, value: string) => {
     const currentGross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    setSundryRows((prev) =>
-      prev.map((r) => {
+    setSundryRows((prev) => {
+      const updatedList = prev.map((r) => {
         if (r.id !== rowId) return r;
         const updated = { ...r, [key]: value };
         if (key === 'sundryName' && value) {
@@ -935,8 +1059,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           if (matched) {
             updated.addLess = matched.addLess;
             updated.calcBy = matched.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT';
-            updated.calcOn = matched.calcOn === 'GROSS_VALUE' ? 'GROSS VALUE' : 'Manual';
-            updated.rateAmt = Number(matched.defaultRateOrAmt).toFixed(2);
+            updated.calcOn = isGstSundryName(value)
+              ? 'NET VALUE'
+              : matched.calcOn === 'GROSS_VALUE'
+              ? 'GROSS VALUE'
+              : 'Manual';
+            updated.rateAmt =
+              isGstSundryName(value) && Number(matched.defaultRateOrAmt) === 0
+                ? '5.00'
+                : Number(matched.defaultRateOrAmt).toFixed(2);
+          } else if (isGstSundryName(value)) {
+            updated.addLess = 'ADD';
+            updated.calcBy = 'PER(%)';
+            updated.calcOn = 'NET VALUE';
+            updated.rateAmt = '5.00';
           }
         }
         if (key === 'sundryName' || key === 'rateAmt' || key === 'calcBy' || key === 'calcOn') {
@@ -948,8 +1084,9 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           }
         }
         return updated;
-      }),
-    );
+      });
+      return recomputeSundryAmounts(items, updatedList);
+    });
   };
 
   const deleteItemRow = (rowId: string) => {
@@ -1567,7 +1704,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                   Total Amount: <strong className="font-mono text-slate-900">₹{totals.totalAmount}</strong>
                 </span>
                 <span className="text-slate-500">
-                  GST 5%: <strong className="font-mono text-emerald-700">₹{totals.gst5}</strong>
+                  GST {totals.gstRateLabel}%: <strong className="font-mono text-emerald-700">₹{totals.gst5}</strong>
                 </span>
                 <span className="text-slate-500">
                   Net: <strong className="font-mono text-brand-700">₹{totals.net}</strong>
@@ -1682,13 +1819,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
         <Card className="xl:col-span-4 flex flex-col justify-between">
           <CardHeader title="Bill Summary" icon="calculate" />
-          <div className="p-1.5 space-y-1">
-            <div className="grid grid-cols-2 gap-1.5">
-              <FormField id="comm-rem" label="Other Comm. Rem." value={otherCommRem} onChange={setOtherCommRem} placeholder="Note" />
-              <FormField id="comm-amt" label="Other Comm. Amt" value={otherCommAmt} onChange={setOtherCommAmt} tabular />
-            </div>
-
-            <div className="pt-1 border-t border-slate-100 grid grid-cols-4 gap-1.5 text-[10.5px]">
+          <div className="p-2 space-y-2">
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
               <div>
                 <div className="text-slate-500 truncate">Total Amt</div>
                 <div className="font-mono font-semibold text-slate-900">₹{totals.totalAmount}</div>
@@ -1698,7 +1830,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                 <div className="font-mono font-semibold text-slate-900">₹{totals.sundryDelta}</div>
               </div>
               <div>
-                <div className="text-slate-500 truncate">GST (5%)</div>
+                <div className="text-slate-500 truncate">GST ({totals.gstRateLabel}%)</div>
                 <div className="font-mono font-semibold text-emerald-700">₹{totals.gst5}</div>
               </div>
               <div>
@@ -1707,7 +1839,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             </div>
 
-            <div className="rounded-lg bg-brand-50 border border-brand-200 px-2.5 py-1 flex items-center justify-between">
+            <div className="rounded-lg bg-brand-50 border border-brand-200 px-2.5 py-1.5 flex items-center justify-between">
               <span className="font-display text-xs font-bold text-brand-900">Net Amount</span>
               <span className="font-mono text-sm font-bold text-brand-700">₹{totals.net}</span>
             </div>

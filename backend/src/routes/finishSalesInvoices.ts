@@ -307,16 +307,23 @@ interface NormalizedSundryInput {
   amount: number;
 }
 
+function isGstSundryName(name: string): boolean {
+  const upper = name.trim().toUpperCase();
+  return upper === 'ADD GST TAX' || upper === 'GST TAX' || upper.includes('GST');
+}
+
 function normalizeSundries(rawSundries: unknown): {
   sundries: NormalizedSundryInput[];
   sundryDelta: number;
+  gstDelta: number;
 } {
   if (!Array.isArray(rawSundries)) {
-    return { sundries: [], sundryDelta: 0 };
+    return { sundries: [], sundryDelta: 0, gstDelta: 0 };
   }
 
   const sundries: NormalizedSundryInput[] = [];
   let sundryDelta = 0;
+  let gstDelta = 0;
 
   for (let i = 0; i < rawSundries.length; i += 1) {
     const row = rawSundries[i];
@@ -330,8 +337,13 @@ function normalizeSundries(rawSundries: unknown): {
     const calcOn = toSundryCalcOn(r.calcOn);
     const rateOrAmt = toNumber(r.rateOrAmt ?? r.rateAmt, 0);
     const amount = Number(toNumber(r.amount, 0).toFixed(2));
+    const signed = addLess === 'LESS' ? -amount : amount;
 
-    sundryDelta += addLess === 'LESS' ? -amount : amount;
+    if (isGstSundryName(sundryName)) {
+      gstDelta += signed;
+    } else {
+      sundryDelta += signed;
+    }
 
     sundries.push({
       sno: sundries.length + 1,
@@ -344,7 +356,32 @@ function normalizeSundries(rawSundries: unknown): {
     });
   }
 
-  return { sundries, sundryDelta };
+  return { sundries, sundryDelta, gstDelta };
+}
+
+function computeInvoiceNetTotals(
+  grossAmount: number,
+  sundries: NormalizedSundryInput[],
+  sundryDelta: number,
+  otherCommAmt: number,
+): { taxableTotal: number; gstAmount: number; rawNet: number; netAmount: number; roundOff: number } {
+  const taxableTotal = Number((grossAmount + sundryDelta + otherCommAmt).toFixed(2));
+  const gstRows = sundries.filter((s) => isGstSundryName(s.sundryName));
+  const gstAmount =
+    gstRows.length > 0
+      ? Number(
+          gstRows
+            .reduce((sum, s) => {
+              const val = s.calcBy === 'PER' ? (taxableTotal * s.rateOrAmt) / 100 : s.amount;
+              return s.addLess === 'LESS' ? sum - val : sum + val;
+            }, 0)
+            .toFixed(2),
+        )
+      : 0;
+  const rawNet = taxableTotal + gstAmount;
+  const netAmount = Math.round(rawNet);
+  const roundOff = Number((netAmount - rawNet).toFixed(2));
+  return { taxableTotal, gstAmount, rawNet, netAmount, roundOff };
 }
 
 finishSalesInvoicesRouter.get('/', async (_req, res, next) => {
@@ -498,10 +535,12 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const taxableTotal = Number((grossAmount + sundryDelta + otherCommAmt).toFixed(2));
-    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
-    const rawNet = taxableTotal + gst5;
-    const netAmount = Math.round(rawNet);
+    const { netAmount, roundOff } = computeInvoiceNetTotals(
+      grossAmount,
+      sundries,
+      sundryDelta,
+      otherCommAmt,
+    );
     if (!(netAmount > 0)) {
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });
       return;
@@ -519,7 +558,6 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
         return;
       }
     }
-    const roundOff = Number((netAmount - rawNet).toFixed(2));
 
     const created = await prisma.$transaction(
       async (tx) => {
@@ -706,10 +744,12 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
 
     const { sundries, sundryDelta } = normalizeSundries(body.sundries);
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
-    const taxableTotal = Number((grossAmount + sundryDelta + otherCommAmt).toFixed(2));
-    const gst5 = Number((taxableTotal * 0.05).toFixed(2));
-    const rawNet = taxableTotal + gst5;
-    const netAmount = Math.round(rawNet);
+    const { netAmount, roundOff } = computeInvoiceNetTotals(
+      grossAmount,
+      sundries,
+      sundryDelta,
+      otherCommAmt,
+    );
     if (!(netAmount > 0)) {
       res.status(400).json({ error: 'Net Amount must be greater than 0.' });
       return;
@@ -727,7 +767,6 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
         return;
       }
     }
-    const roundOff = Number((netAmount - rawNet).toFixed(2));
     const balanceAmount = Number((netAmount - Number(existing.paidAmount)).toFixed(2));
 
     const updated = await prisma.$transaction(
