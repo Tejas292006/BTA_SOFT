@@ -285,6 +285,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [pendingOfferItems, setPendingOfferItems] = useState<PendingOfferItemDto[]>([]);
   const [completedOfferItems, setCompletedOfferItems] = useState<PendingOfferItemDto[]>([]);
   const [isLoadingPendingOffers, setIsLoadingPendingOffers] = useState(false);
+  const [isPendingOffersModalOpen, setIsPendingOffersModalOpen] = useState(false);
 
   const [form, setForm] = useState(() => {
     const initialDate = initialCache?.serverDate ?? getLocalTodayIso();
@@ -1650,21 +1651,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         </Card>
       </div>
 
-      {/* Full-Width Finish Offer Orders Panel */}
-      <PendingOffersCard
-        partySelected={Boolean(form.partyId)}
-        supplierSelected={Boolean(form.supplierId)}
-        loading={isLoadingPendingOffers}
-        pendingItems={pendingOfferItems}
-        completedItems={completedOfferItems}
-        invoiceRows={items}
-        onAddOfferItem={handleAddOfferItem}
-        onRemoveOfferItem={handleRemoveOfferItem}
-        onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
-        onForceCompleteDirectly={handleForceCompleteDirectly}
-        onAddAllPending={handleAddAllPendingOffers}
-      />
-
       {/* Full-Width Invoice Line Items Table */}
       <div className="flex-1 min-h-[140px] flex flex-col overflow-hidden" data-f1-section="true">
       <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -1673,6 +1659,17 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           icon="inventory"
           action={
             <div className="flex items-center gap-3">
+              {pendingOfferItems.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="local_offer"
+                  onClick={() => setIsPendingOffersModalOpen(true)}
+                  className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                >
+                  Pending Offers ({pendingOfferItems.length})
+                </Button>
+              )}
               <div className="hidden md:flex items-center gap-3 text-xs">
                 <span className="text-slate-500">
                   Pcs: <strong className="font-mono text-slate-900">{totals.pcs}</strong>
@@ -1702,7 +1699,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           selectedRowId={selectedItemId}
           onSelectRow={setSelectedItemId}
           onCellChange={handleItemChange}
+          onCellClick={(rowId, key) => {
+            if (key === 'offerNo' && pendingOfferItems.length > 0) {
+              setSelectedItemId(rowId);
+              setIsPendingOffersModalOpen(true);
+            }
+          }}
           onCellKeyDown={(rowId, key, e) => {
+            if (key === 'offerNo' && (e.key === 'F2' || e.key === 'Enter') && pendingOfferItems.length > 0) {
+              e.preventDefault();
+              e.stopPropagation();
+              setSelectedItemId(rowId);
+              setIsPendingOffersModalOpen(true);
+              return;
+            }
             if (e.key === 'Enter' && key === 'forceComplete') {
               const idx = items.findIndex((r) => r.id === rowId);
               if (idx === items.length - 1) {
@@ -1818,6 +1828,47 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           }
         }}
       />
+
+      {isPendingOffersModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px] p-4"
+          onClick={() => setIsPendingOffersModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-5xl rounded-xl border border-slate-200 bg-white shadow-elevated overflow-hidden flex flex-col max-h-[80vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-2 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-rounded text-[18px] text-amber-300">local_offer</span>
+                <h3 className="font-display text-sm font-semibold">Pending Finish Offer Orders</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPendingOffersModalOpen(false)}
+                className="text-slate-300 hover:text-white text-xs font-semibold px-2 py-0.5 rounded hover:bg-slate-800"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-3 overflow-y-auto">
+              <PendingOffersCard
+                partySelected={Boolean(form.partyId)}
+                supplierSelected={Boolean(form.supplierId)}
+                loading={isLoadingPendingOffers}
+                pendingItems={pendingOfferItems}
+                completedItems={completedOfferItems}
+                invoiceRows={items}
+                onAddOfferItem={handleAddOfferItem}
+                onRemoveOfferItem={handleRemoveOfferItem}
+                onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
+                onForceCompleteDirectly={handleForceCompleteDirectly}
+                onAddAllPending={handleAddAllPendingOffers}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

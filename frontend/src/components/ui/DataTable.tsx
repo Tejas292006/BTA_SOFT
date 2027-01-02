@@ -20,6 +20,7 @@ interface DataTableProps<T extends { id: string }> {
   selectedRowId?: string;
   onSelectRow?: (id: string) => void;
   onCellChange?: (rowId: string, key: keyof T, value: string) => void;
+  onCellClick?: (rowId: string, key: keyof T) => void;
   onCellKeyDown?: (rowId: string, key: keyof T, e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onDeleteRow?: (rowId: string) => void;
 }
@@ -42,6 +43,7 @@ export function DataTable<T extends { id: string }>({
   selectedRowId,
   onSelectRow,
   onCellChange,
+  onCellClick,
   onCellKeyDown,
   onDeleteRow,
 }: DataTableProps<T>) {
@@ -126,6 +128,7 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           style={SELECT_CHEVRON_STYLE}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
+                          onClick={() => onCellClick?.(row.id, col.key)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full min-w-0 h-[26px] py-0 appearance-none rounded border border-slate-200 bg-white pl-1.5 pr-3.5 text-[10.5px] leading-normal text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}
                         >
@@ -166,6 +169,7 @@ export function DataTable<T extends { id: string }>({
                             }
                           }}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
+                          onClick={() => onCellClick?.(row.id, col.key)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full min-w-0 h-[26px] py-0 rounded border border-slate-200 bg-white px-1.5 text-[10.5px] leading-normal text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
                             col.tabular ? 'font-mono tabular-nums' : ''
