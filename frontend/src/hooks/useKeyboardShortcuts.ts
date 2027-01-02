@@ -131,6 +131,22 @@ export function useKeyboardShortcuts({
             target.tagName === 'SELECT' ||
             target.getAttribute('data-form-select') === 'true')
         ) {
+          // On native <select>, first Enter opens the dropdown picker (like Space)
+          if (target.tagName === 'SELECT') {
+            const sel = target as HTMLSelectElement;
+            if (sel.dataset.enterOpened !== 'true') {
+              try {
+                (sel as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
+                sel.dataset.enterOpened = 'true';
+                e.preventDefault();
+                return;
+              } catch {
+                // Browser blocked showPicker; fall through to advance
+              }
+            }
+            delete sel.dataset.enterOpened;
+          }
+
           const jumpId = target.getAttribute('data-enter-jump');
           if (target.getAttribute('data-required') === 'true') {
             const rawVal =
@@ -157,17 +173,24 @@ export function useKeyboardShortcuts({
             }
           }
 
-          const focusables = Array.from(
+          // Include readonly inputs when locating current index so Enter works from Entry No.
+          const allControls = Array.from(
             document.querySelectorAll<HTMLElement>(
-              'input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
+              'input:not([type="hidden"]):not([type="file"]):not([disabled]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
             ),
           ).filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
 
-          const currentIdx = focusables.indexOf(target);
-          if (currentIdx !== -1 && currentIdx < focusables.length - 1) {
-            e.preventDefault();
-            focusables[currentIdx + 1].focus();
-            return;
+          const currentIdx = allControls.indexOf(target);
+          if (currentIdx !== -1) {
+            for (let i = currentIdx + 1; i < allControls.length; i += 1) {
+              const candidate = allControls[i];
+              if (candidate.tagName === 'INPUT' && (candidate as HTMLInputElement).readOnly) {
+                continue;
+              }
+              e.preventDefault();
+              candidate.focus();
+              return;
+            }
           }
         }
       }

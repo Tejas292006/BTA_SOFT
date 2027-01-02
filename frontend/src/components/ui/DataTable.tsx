@@ -130,7 +130,13 @@ export function DataTable<T extends { id: string }>({
                           aria-label={`${col.header} row ${row.id}`}
                           data-required={col.required || col.header.includes('*') ? 'true' : undefined}
                           style={SELECT_CHEVRON_STYLE}
-                          onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
+                          onChange={(e) => {
+                            delete e.currentTarget.dataset.enterOpened;
+                            onCellChange(row.id, col.key, e.target.value);
+                          }}
+                          onBlur={(e) => {
+                            delete e.currentTarget.dataset.enterOpened;
+                          }}
                           onClick={() => onCellClick?.(row.id, col.key)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full min-w-0 h-[26px] py-0 appearance-none rounded border border-slate-200 bg-white pl-1.5 pr-3.5 text-[10.5px] leading-normal text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}

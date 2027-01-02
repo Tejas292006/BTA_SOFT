@@ -1436,6 +1436,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       );
 
       await loadInvoiceContext(true, true);
+      focusField('inv-entry');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Finish Sales Invoice.';
       const lower = msg.toLowerCase();
@@ -1478,6 +1479,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         }
         onStatusToast(`Deleted Finish Sales Invoice #${form.entryNo}. Refreshed for new entry.`);
         await loadInvoiceContext(true, true);
+      focusField('inv-entry');
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to delete Finish Sales Invoice.';
         setErrorMessage(msg);
@@ -1618,7 +1620,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === 'Tab') {
                   const billNo = form.suppBillNo.trim().toUpperCase();
-                  if (form.supplierId && billNo) {
+                  if (!billNo) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', 'Supplier Bill No. is compulsory.');
+                    return;
+                  }
+                  if (form.supplierId) {
                     e.preventDefault();
                     e.stopPropagation();
                     const params = new URLSearchParams({ supplierId: form.supplierId, suppBillNo: billNo });

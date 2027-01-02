@@ -721,6 +721,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       );
 
       await loadWorkspace(true, true);
+      window.setTimeout(() => {
+        document.getElementById('pa-entry')?.focus();
+      }, 30);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Payment Advise.';
       setErrorMessage(msg);
@@ -744,6 +747,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         }
         onStatusToast(`Deleted Payment Advise #${form.entryNo} and restored bill dues.`);
         await loadWorkspace(true, true);
+      window.setTimeout(() => {
+        document.getElementById('pa-entry')?.focus();
+      }, 30);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to delete Payment Advise.';
         setErrorMessage(msg);

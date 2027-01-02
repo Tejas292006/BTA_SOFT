@@ -182,17 +182,28 @@ export const FormField: React.FC<FormFieldProps> = ({
       }
       return;
     }
-    if (e.key === 'Enter' && menuOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.nativeEvent.stopImmediatePropagation();
-      const targetItem =
-        (activeIdx >= 0 && metaItems[activeIdx]) ||
-        metaItems[0];
-      if (targetItem) {
-        selectAndClose(targetItem.value);
+    if (e.key === 'Enter') {
+      if (menuOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation();
+        const targetItem =
+          (activeIdx >= 0 && metaItems[activeIdx]) ||
+          metaItems[0];
+        if (targetItem) {
+          selectAndClose(targetItem.value);
+        }
+        return;
       }
-      return;
+      if (!readOnly) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation();
+        setMenuOpen(true);
+        const idx = rawMetaItems.findIndex((it) => it.value === value);
+        setActiveIdx(idx >= 0 ? idx : 0);
+        return;
+      }
     }
     if (e.key === ' ' && e.currentTarget.tagName === 'BUTTON') {
       e.preventDefault();
@@ -365,7 +376,13 @@ export const FormField: React.FC<FormFieldProps> = ({
                 // Ignore if browser blocks programmatic showPicker without gesture
               }
             }}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+        delete e.currentTarget.dataset.enterOpened;
+        onChange(e.target.value);
+      }}
+            onBlur={(e) => {
+              delete e.currentTarget.dataset.enterOpened;
+            }}
             onKeyDown={onKeyDown}
             className={`${baseInput} appearance-none flex-1 min-w-0 pl-2 pr-5 py-0`}
           >

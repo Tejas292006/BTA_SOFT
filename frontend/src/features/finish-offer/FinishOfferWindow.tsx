@@ -9,7 +9,6 @@ import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
   computeAmountByRateOn,
-  computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
   RATE_ON_OPTIONS,
@@ -533,12 +532,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             }
           }
         }
-        if (key === 'cut' || key === 'pcs') {
-          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
-          if (calcMeters !== null) {
-            updated.quantity = calcMeters;
-          }
-        }
         if (key === 'qtyType' && ['METER', 'PCS', 'KG'].includes(value.toUpperCase())) {
           updated.rateOn = value.toUpperCase();
         }
@@ -813,6 +806,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       );
 
       await loadFinishOfferContext(true);
+      focusField('entry-no');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Finish Offer.';
       setErrorMessage(msg);
@@ -834,6 +828,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         }
         onStatusToast(`Deleted Finish Offer #${form.entryNo}. Refreshed for new entry.`);
         await loadFinishOfferContext(true);
+      focusField('entry-no');
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to delete Finish Offer.';
         setErrorMessage(msg);

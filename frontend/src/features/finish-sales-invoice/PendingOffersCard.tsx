@@ -94,7 +94,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   onAddAllPending,
   onCloseModal,
 }) => {
-  const [showCompleted, setShowCompleted] = useState(true);
+  const [showCompleted] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -211,16 +211,6 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
             <Badge tone={pendingItems.length > 0 ? 'amber' : 'emerald'}>
               {pendingItems.length} Pending
             </Badge>
-            {completedItems.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={showCompleted ? 'visibility_off' : 'visibility'}
-                onClick={() => setShowCompleted((v) => !v)}
-              >
-                {showCompleted ? 'Hide Completed' : `Completed (${completedItems.length})`}
-              </Button>
-            )}
             {pendingItems.length > 0 && (
               <Button
                 variant="outline"
