@@ -121,6 +121,13 @@ export function DataTable<T extends { id: string }>({
                           title={selectedOptLabel || col.header}
                           aria-label={`${col.header} row ${row.id}`}
                           style={SELECT_CHEVRON_STYLE}
+                          onFocus={(e) => {
+                            try {
+                              (e.currentTarget as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
+                            } catch {
+                              // Ignore if browser blocks programmatic showPicker
+                            }
+                          }}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full min-w-0 h-[26px] py-0 appearance-none rounded border border-slate-200 bg-white pl-1.5 pr-3.5 text-[10.5px] leading-normal text-slate-800 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass}`}

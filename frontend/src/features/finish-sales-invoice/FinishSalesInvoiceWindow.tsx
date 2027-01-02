@@ -100,103 +100,39 @@ const isGstSundryName = (name: string): boolean => {
   return upper === 'ADD GST TAX' || upper === 'GST TAX' || upper.includes('GST');
 };
 
-const REQUIRED_SUNDRY_NAMES = [
-  'CD',
-  'RD',
-  'INSURANCE CHARGES',
-  'OTHER ADD',
-  'OTHER LESS',
-  'ADD GST TAX',
+const FIXED_SUNDRY_TEMPLATE: Array<{
+  name: string;
+  matchKey: string;
+  addLess: 'ADD' | 'LESS';
+  calcBy: 'AMOUNT' | 'PER(%)';
+  calcOn: string;
+  defaultRate: string;
+}> = [
+  { name: 'C.D.', matchKey: 'CD', addLess: 'LESS', calcBy: 'PER(%)', calcOn: 'GROSS VALUE', defaultRate: '0.00' },
+  { name: 'R.D.', matchKey: 'RD', addLess: 'LESS', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'PACKING CHARGES', matchKey: 'PACKING', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'FREIGHT', matchKey: 'FREIGHT', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'INSURANCE CHARGES', matchKey: 'INSURANCE', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'OTHER ADD', matchKey: 'OTHERADD', addLess: 'ADD', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'OTHER LESS', matchKey: 'OTHERLESS', addLess: 'LESS', calcBy: 'AMOUNT', calcOn: 'Manual', defaultRate: '0.00' },
+  { name: 'ADD GST TAX', matchKey: 'GST', addLess: 'ADD', calcBy: 'PER(%)', calcOn: 'NET VALUE', defaultRate: '5.00' },
 ];
 
+const normalizeMatchKey = (name: string): string =>
+  name.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
 const buildDefaultSundryRows = (sundryMasters: SundryMasterOption[]): SundryRow[] => {
-  const rows: SundryRow[] = [];
-  const usedNames = new Set<string>();
-
-  const pushFromMaster = (s: SundryMasterOption) => {
-    const key = s.name.trim().toUpperCase();
-    if (usedNames.has(key)) return;
-    usedNames.add(key);
-    rows.push({
-      id: `sun-${s.id}-${rows.length}`,
-      sno: String(rows.length + 1),
-      sundryName: s.name,
-      addLess: s.addLess,
-      calcBy: s.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT',
-      calcOn: isGstSundryName(s.name)
-        ? 'NET VALUE'
-        : s.calcOn === 'GROSS_VALUE'
-        ? 'GROSS VALUE'
-        : 'Manual',
-      rateAmt: isGstSundryName(s.name) && Number(s.defaultRateOrAmt) === 0
-        ? '5.00'
-        : Number(s.defaultRateOrAmt).toFixed(2),
-      amount: s.calcBy === 'AMOUNT' ? Number(s.defaultRateOrAmt).toFixed(2) : '0.00',
-    });
-  };
-
-  const pushCustom = (
-    name: string,
-    addLess: 'ADD' | 'LESS',
-    calcBy: 'AMOUNT' | 'PER(%)',
-    calcOn: string,
-    rateAmt: string,
-  ) => {
-    const key = name.trim().toUpperCase();
-    if (usedNames.has(key)) return;
-    usedNames.add(key);
-    rows.push({
-      id: `sun-def-${key.replace(/\s+/g, '-')}-${rows.length}`,
-      sno: String(rows.length + 1),
-      sundryName: name,
-      addLess,
-      calcBy,
-      calcOn,
-      rateAmt,
-      amount: '0.00',
-    });
-  };
-
-  // Start with default masters (CD first if present)
-  const defaults = sundryMasters.filter((s) => s.isDefault);
-  const cdMasters = defaults.filter((s) => s.name.trim().toUpperCase().includes('CD'));
-  cdMasters.forEach(pushFromMaster);
-  if (cdMasters.length === 0) {
-    const anyCd = sundryMasters.find((s) => s.name.trim().toUpperCase().includes('CD'));
-    if (anyCd) {
-      pushFromMaster(anyCd);
-    } else {
-      pushCustom('CD', 'LESS', 'AMOUNT', 'Manual', '0.00');
-    }
-  }
-
-  // Place RD immediately below CD
-  const rdMaster = sundryMasters.find((s) => s.name.trim().toUpperCase().includes('RD'));
-  if (rdMaster) {
-    pushFromMaster(rdMaster);
-  } else {
-    pushCustom('RD', 'LESS', 'AMOUNT', 'Manual', '0.00');
-  }
-
-  // Include remaining non-GST default masters
-  defaults
-    .filter((s) => !isGstSundryName(s.name))
-    .forEach(pushFromMaster);
-
-  // Ensure Insurance Charges, Other Add, Other Less
-  pushCustom('INSURANCE CHARGES', 'ADD', 'AMOUNT', 'Manual', '0.00');
-  pushCustom('OTHER ADD', 'ADD', 'AMOUNT', 'Manual', '0.00');
-  pushCustom('OTHER LESS', 'LESS', 'AMOUNT', 'Manual', '0.00');
-
-  // Add changeable GST row defaulting to 5%
-  const gstMaster = sundryMasters.find((s) => isGstSundryName(s.name));
-  if (gstMaster) {
-    pushFromMaster(gstMaster);
-  } else {
-    pushCustom('ADD GST TAX', 'ADD', 'PER(%)', 'NET VALUE', '5.00');
-  }
-
-  return rows.map((r, i) => ({ ...r, sno: String(i + 1) }));
+  void sundryMasters;
+  return FIXED_SUNDRY_TEMPLATE.map((tpl, idx) => ({
+    id: `sun-fixed-${tpl.matchKey.toLowerCase()}`,
+    sno: String(idx + 1),
+    sundryName: tpl.name,
+    addLess: tpl.addLess,
+    calcBy: tpl.calcBy,
+    calcOn: tpl.calcOn,
+    rateAmt: tpl.defaultRate,
+    amount: '0.00',
+  }));
 };
 
 export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> = ({
@@ -566,20 +502,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
-        .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT')
+        .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT' || b.id === form.subAgentId)
         .map((b) => ({
           value: b.id,
-          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (Agent)`,
+          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (${b.role})`,
         })),
-    [brokers],
+    [brokers, form.subAgentId],
   );
 
   const suppAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
-        .filter((b) => b.role === 'SUPP_AGENT')
+        .filter((b) => b.role === 'SUPP_AGENT' || b.role === 'AGENT' || b.id === form.suppAgentId)
         .map((b) => ({ value: b.id, label: b.name })),
-    [brokers],
+    [brokers, form.suppAgentId],
   );
 
   const paymentModeSelectOptions = useMemo<SelectOptionItem[]>(() => {
@@ -636,24 +572,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     return RATE_ON_OPTIONS;
   }, [unitsMaster]);
 
-  const sundrySelectOptions = useMemo<SelectOptionItem[]>(() => {
-    const map = new Map<string, SelectOptionItem>();
-    for (const name of REQUIRED_SUNDRY_NAMES) {
-      map.set(name, { value: name, label: name });
-    }
-    for (const s of sundriesMaster) {
-      if (!map.has(s.name)) {
-        map.set(s.name, { value: s.name, label: s.name });
-      }
-    }
-    for (const r of sundryRows) {
-      if (r.sundryName && !map.has(r.sundryName)) {
-        map.set(r.sundryName, { value: r.sundryName, label: r.sundryName });
-      }
-    }
-    return Array.from(map.values());
-  }, [sundriesMaster, sundryRows]);
-
   const itemColumns = useMemo<TableColumn<InvoiceItemRow>[]>(
     () => [
       { key: 'sno', header: '#', widthClass: 'w-[2.5%]', readOnly: true, tabular: true },
@@ -691,7 +609,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         header: 'Rate On',
         widthClass: 'w-[7.5%]',
         optionItems: unitSelectOptions,
-        emptyOptionLabel: 'Unit',
       },
       { key: 'cdPercent', header: 'CD%', widthClass: 'w-[4.2%]', align: 'right', tabular: true, placeholder: '0' },
       { key: 'amount', header: 'Amount', widthClass: 'w-[8.5%]', align: 'right', tabular: true, readOnly: true },
@@ -702,21 +619,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const sundryColumns = useMemo<TableColumn<SundryRow>[]>(
     () => [
-      { key: 'sno', header: 'S.No', widthClass: 'w-12', readOnly: true, tabular: true },
-      {
-        key: 'sundryName',
-        header: 'Sundry Name',
-        widthClass: 'min-w-[160px]',
-        optionItems: sundrySelectOptions,
-        emptyOptionLabel: 'Select Sundry...',
-      },
-      { key: 'addLess', header: 'Add/Less', widthClass: 'w-24', options: ['ADD', 'LESS'] },
-      { key: 'calcBy', header: 'Calc. By', widthClass: 'w-28', options: ['AMOUNT', 'PER(%)'] },
-      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-28', options: ['Manual', 'GROSS VALUE', 'NET VALUE'] },
-      { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-24', align: 'right', tabular: true },
-      { key: 'amount', header: 'Amount', widthClass: 'w-24', align: 'right', tabular: true },
+      { key: 'sno', header: '#', widthClass: 'w-[5%]', readOnly: true, tabular: true },
+      { key: 'sundryName', header: 'Sundry Name', widthClass: 'w-[30%]', readOnly: true },
+      { key: 'addLess', header: 'Add/Less', widthClass: 'w-[12%]', readOnly: true },
+      { key: 'calcBy', header: 'Calc. By', widthClass: 'w-[13%]', readOnly: true },
+      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-[14%]', readOnly: true },
+      { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-[13%]', align: 'right', tabular: true },
+      { key: 'amount', header: 'Amount', widthClass: 'w-[13%]', align: 'right', tabular: true },
     ],
-    [sundrySelectOptions],
+    [],
   );
 
   const handlePartyChange = (partyId: string) => {
@@ -731,6 +642,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       }
       if (selected?.defaultAgentId && brokers.some((br) => br.id === selected.defaultAgentId)) {
         next.agentId = selected.defaultAgentId;
+        next.subAgentId = selected.defaultAgentId;
       }
       if (selected && selected.creditDays > 0) {
         next.sideDays = String(selected.creditDays);
@@ -1166,18 +1078,23 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     }
 
     if (inv.sundries.length > 0) {
-      const mappedSundry: SundryRow[] = inv.sundries.map((s, idx) => ({
-        id: s.id || `loaded-sun-${idx}`,
-        sno: String(s.sno),
-        sundryName: s.sundryName,
-        addLess: s.addLess,
-        calcBy: s.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT',
-        calcOn: s.calcOn === 'GROSS_VALUE' ? 'GROSS VALUE' : 'Manual',
-        rateAmt: Number(s.rateOrAmt).toFixed(2),
-        amount: Number(s.amount).toFixed(2),
-      }));
-      setSundryRows(mappedSundry);
-      setSelectedSundryId(mappedSundry[0].id);
+      const fixedBase = buildDefaultSundryRows(sundriesMaster);
+      const mergedSundry = fixedBase.map((baseRow) => {
+        const baseKey = normalizeMatchKey(baseRow.sundryName);
+        const matched = inv.sundries.find((s) => {
+          const sKey = normalizeMatchKey(s.sundryName);
+          if (baseKey === 'ADDGSTTAX') return sKey.includes('GST');
+          return sKey === baseKey || sKey.includes(baseKey.replace('CHARGES', ''));
+        });
+        if (!matched) return baseRow;
+        return {
+          ...baseRow,
+          rateAmt: Number(matched.rateOrAmt).toFixed(2),
+          amount: Number(matched.amount).toFixed(2),
+        };
+      });
+      setSundryRows(mergedSundry);
+      setSelectedSundryId(mergedSundry[0].id);
     } else {
       const nextSundries = buildDefaultSundryRows(sundriesMaster);
       setSundryRows(nextSundries);
@@ -1767,61 +1684,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
         <Card className="xl:col-span-8 flex flex-col min-h-0 overflow-hidden">
           <CardHeader
-            title="Sundry Charges & Discounts"
+            title="Sundry Charges & Discounts (8 Fixed Rows)"
             icon="tune"
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                icon="add"
-                onClick={() => {
-                  const nextId = `sun-${Date.now()}`;
-                  setSundryRows((prev) => [
-                    ...prev,
-                    {
-                      id: nextId,
-                      sno: String(prev.length + 1),
-                      sundryName: '',
-                      addLess: 'ADD',
-                      calcBy: 'AMOUNT',
-                      calcOn: 'Manual',
-                      rateAmt: '0.00',
-                      amount: '0.00',
-                    },
-                  ]);
-                  setSelectedSundryId(nextId);
-                }}
-              >
-                Add Sundry
-              </Button>
-            }
           />
-          <div className="max-h-[88px] overflow-auto">
+          <div className="max-h-[112px] overflow-y-auto overflow-x-hidden">
             <DataTable
               columns={sundryColumns}
               rows={sundryRows}
               selectedRowId={selectedSundryId}
               onSelectRow={setSelectedSundryId}
               onCellChange={handleSundryChange}
-              onCellKeyDown={(rowId, key, e) => {
-                if ((e.key === 'F2' || e.code === 'F2') && key === 'sundryName') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openF2Master({
-                    fieldKind: 'sundry',
-                    returnFocusId: `cell-${rowId}-${String(key)}`,
-                    onSelectCreated: (rec) => applyF2Selection('sundry', rec, rowId),
-                  });
-                }
-              }}
-              onDeleteRow={(rowId) => {
-                if (sundryRows.length <= 1) return;
-                const remaining = sundryRows
-                  .filter((r) => r.id !== rowId)
-                  .map((r, i) => ({ ...r, sno: String(i + 1) }));
-                setSundryRows(remaining);
-                setSelectedSundryId(remaining[0].id);
-              }}
             />
           </div>
         </Card>

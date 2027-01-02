@@ -357,20 +357,20 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
   const subAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
-        .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT')
+        .filter((b) => b.role === 'SUB_AGENT' || b.role === 'AGENT' || b.id === form.subAgentId)
         .map((b) => ({
           value: b.id,
-          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (Agent)`,
+          label: b.role === 'SUB_AGENT' ? b.name : `${b.name} (${b.role})`,
         })),
-    [brokers],
+    [brokers, form.subAgentId],
   );
 
   const suppAgentSelectOptions = useMemo<SelectOptionItem[]>(
     () =>
       brokers
-        .filter((b) => b.role === 'SUPP_AGENT')
+        .filter((b) => b.role === 'SUPP_AGENT' || b.role === 'AGENT' || b.id === form.suppAgentId)
         .map((b) => ({ value: b.id, label: b.name })),
-    [brokers],
+    [brokers, form.suppAgentId],
   );
 
   const citySelectOptions = useMemo<string[]>(() => {
@@ -466,7 +466,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         header: 'Rate On *',
         widthClass: 'w-[8%]',
         optionItems: unitSelectOptions,
-        emptyOptionLabel: 'Unit',
       },
       { key: 'remark', header: 'Remark', widthClass: 'w-[9%]', placeholder: 'Note' },
     ],
@@ -489,6 +488,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       }
       if (selected?.defaultAgentId && brokers.some((br) => br.id === selected.defaultAgentId)) {
         next.agentId = selected.defaultAgentId;
+        next.subAgentId = selected.defaultAgentId;
       }
       return next;
     });

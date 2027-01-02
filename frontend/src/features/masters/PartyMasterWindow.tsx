@@ -70,12 +70,14 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [chqTouched, setChqTouched] = useState(false);
   const { openF2Master } = useF2Navigation();
 
   const onF2 = (fieldKind: 'city' | 'agent' | 'transport', formKey: 'city' | 'defaultAgentId' | 'defaultTransportId') =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key !== 'F2') return;
+      if (e.key !== 'F2' && e.code !== 'F2') return;
       e.preventDefault();
+      e.stopPropagation();
       openF2Master({
         fieldKind,
         returnFocusId: e.currentTarget.id || undefined,
@@ -93,12 +95,26 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
   }, []);
 
   const update = (key: keyof typeof form) => (val: string) => {
+    if (key === 'chqPrintName') {
+      setChqTouched(true);
+      setForm((prev) => ({ ...prev, chqPrintName: val }));
+      return;
+    }
+    if (key === 'name') {
+      setForm((prev) => ({
+        ...prev,
+        name: val,
+        chqPrintName: chqTouched ? prev.chqPrintName : val,
+      }));
+      return;
+    }
     setForm((prev) => ({ ...prev, [key]: val }));
   };
 
   const resetForm = () => {
     setEditingId(null);
     setErrorMsg(null);
+    setChqTouched(false);
     setForm({ ...EMPTY_FORM });
   };
 
@@ -157,6 +173,7 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
     const p = raw as unknown as PartyOption;
     setEditingId(p.id);
     setErrorMsg(null);
+    setChqTouched(true);
     setForm({
       name: p.name ?? '',
       chqPrintName: p.chqPrintName ?? '',
@@ -374,19 +391,29 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
               onKeyDown={onF2('transport', 'defaultTransportId')}
               hintTitle="Press F2 to open Transport Master"
             />
+
+            <FormField id="pm-opbal" label="Opening Balance" type="number" value={form.openingBalance} onChange={update('openingBalance')} tabular className="sm:col-span-2" />
+            <FormField id="pm-baltype" label="Balance Type" value={form.openingBalanceType} onChange={update('openingBalanceType')} options={['DR', 'CR']} className="sm:col-span-2" />
+            <FormField
+              id="pm-detinfo"
+              label="Detail Info"
+              value={form.detailInfo}
+              onChange={update('detailInfo')}
+              options={['NO', 'YES']}
+              enterJumpToId={form.detailInfo === 'NO' ? 'workspace-save-btn' : undefined}
+              hintTitle={form.detailInfo === 'NO' ? 'Press Enter to jump straight to Save' : 'Press Enter to fill details below'}
+              className="sm:col-span-2"
+            />
           </div>
         </Card>
 
-        <Card className="flex-1 min-h-0 flex flex-col">
+        <Card className={`flex-1 min-h-0 flex flex-col transition-opacity ${form.detailInfo === 'NO' ? 'opacity-60' : 'opacity-100'}`}>
           <CardHeader
             title="Financial, Bank, Credit Limits & Terms"
-            subtitle="Opening balance, bank account, commission/interest slabs & default terms"
+            subtitle={form.detailInfo === 'NO' ? 'Detail Info is NO — press Enter on Detail Info to jump straight to Save' : 'Contact person, bank account, commission/interest slabs & default terms'}
             icon="account_balance"
           />
           <div className="p-2.5 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2 content-start">
-            <FormField id="pm-opbal" label="Opening Balance" type="number" value={form.openingBalance} onChange={update('openingBalance')} tabular />
-            <FormField id="pm-baltype" label="Balance Type" value={form.openingBalanceType} onChange={update('openingBalanceType')} options={['DR', 'CR']} />
-            <FormField id="pm-detinfo" label="Detail Info" value={form.detailInfo} onChange={update('detailInfo')} options={['NO', 'YES']} />
             <FormField id="pm-cp" label="Contact Person" value={form.contactPerson} onChange={update('contactPerson')} className="col-span-2" />
             <FormField id="pm-cpmob" label="CP. Mobile No" value={form.cpMobileNo} onChange={update('cpMobileNo')} tabular />
 

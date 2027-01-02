@@ -58,7 +58,14 @@ export const WorkspaceActionBar: React.FC<WorkspaceActionBarProps> = ({
             Print
           </Button>
         )}
-        <Button variant="primary" size="sm" icon="save" disabled={isBusy} onClick={() => onAction('save')}>
+        <Button
+          id="workspace-save-btn"
+          variant="primary"
+          size="sm"
+          icon="save"
+          disabled={isBusy}
+          onClick={() => onAction('save')}
+        >
           {isBusy ? 'Saving...' : 'Save Entry'}
         </Button>
         <Button variant="ghost" size="sm" icon="close" onClick={() => onAction('close')}>

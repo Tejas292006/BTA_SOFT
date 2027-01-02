@@ -22,6 +22,7 @@ interface FormFieldProps {
   className?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement | HTMLSelectElement>;
   hintTitle?: string;
+  enterJumpToId?: string;
 }
 
 const FORM_SELECT_CHEVRON_STYLE: React.CSSProperties = {
@@ -52,6 +53,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   className = '',
   onKeyDown,
   hintTitle,
+  enterJumpToId,
 }) => {
   const baseInput = `w-full h-7 py-0 rounded border leading-normal transition-colors focus:outline-none focus:ring-1 focus:ring-brand-500/20 focus:border-brand-600 ${
     type === 'date' ? 'px-1.5 text-[10.5px]' : 'px-2 text-[11px]'
@@ -130,7 +132,16 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={value}
             disabled={readOnly}
             title={effectiveTitle}
+            data-enter-jump={enterJumpToId}
             style={FORM_SELECT_CHEVRON_STYLE}
+            onFocus={(e) => {
+              if (readOnly) return;
+              try {
+                (e.currentTarget as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
+              } catch {
+                // Ignore if browser blocks programmatic showPicker without gesture
+              }
+            }}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
             className={`${baseInput} appearance-none flex-1 min-w-0 pl-2 pr-5 py-0`}
@@ -151,6 +162,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={value}
             readOnly={readOnly}
             title={effectiveTitle}
+            data-enter-jump={enterJumpToId}
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}

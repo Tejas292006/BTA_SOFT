@@ -64,8 +64,9 @@ export const SupplierMasterWindow: React.FC<SupplierMasterWindowProps> = ({
 
   const onF2 = (fieldKind: 'city' | 'suppAgent' | 'transport', formKey: 'city' | 'defaultSuppAgentId' | 'defaultTransportId') =>
     (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
-      if (e.key !== 'F2') return;
+      if (e.key !== 'F2' && e.code !== 'F2') return;
       e.preventDefault();
+      e.stopPropagation();
       openF2Master({
         fieldKind,
         returnFocusId: e.currentTarget.id || undefined,
@@ -329,7 +330,15 @@ export const SupplierMasterWindow: React.FC<SupplierMasterWindowProps> = ({
             <FormField id="sm-mob1" label="Mobile No-1" value={form.mobile1} onChange={update('mobile1')} tabular />
             <FormField id="sm-mob2" label="Mobile No-2" value={form.mobile2} onChange={update('mobile2')} tabular />
             <FormField id="sm-email" label="E-Mail ID" value={form.email} onChange={update('email')} className="sm:col-span-2" />
-            <FormField id="sm-detinfo" label="Detail Info" value={form.detailInfo} onChange={update('detailInfo')} options={['NO', 'YES']} />
+            <FormField
+              id="sm-detinfo"
+              label="Detail Info"
+              value={form.detailInfo}
+              onChange={update('detailInfo')}
+              options={['NO', 'YES']}
+              enterJumpToId={form.detailInfo === 'NO' ? 'workspace-save-btn' : undefined}
+              hintTitle={form.detailInfo === 'NO' ? 'Press Enter to jump straight to Save' : 'Press Enter to fill details below'}
+            />
 
             <FormField id="sm-gst" label="GSTIN/TIN" value={form.gstin} onChange={update('gstin')} tabular className="sm:col-span-2" />
             <FormField id="sm-pan" label="PAN No" value={form.pan} onChange={update('pan')} tabular />
@@ -357,10 +366,10 @@ export const SupplierMasterWindow: React.FC<SupplierMasterWindowProps> = ({
           </div>
         </Card>
 
-        <Card className="flex-1 min-h-0 flex flex-col">
+        <Card className={`flex-1 min-h-0 flex flex-col transition-opacity ${form.detailInfo === 'NO' ? 'opacity-60' : 'opacity-100'}`}>
           <CardHeader
             title="Contact Person, Bank Details & Trade Terms"
-            subtitle="Bank information, commission/interest percentages, side days & credit limit"
+            subtitle={form.detailInfo === 'NO' ? 'Detail Info is NO — press Enter on Detail Info to jump straight to Save' : 'Bank information, commission/interest percentages, side days & credit limit'}
             icon="account_balance"
           />
           <div className="p-2.5 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2 content-start">
