@@ -276,6 +276,10 @@ finishOffersRouter.get('/pending', async (req: Request, res: Response, next: Nex
           orderedQty: bal.orderedQty,
           billedQty: bal.billedQty,
           remainingQty: bal.remainingQty,
+          orderedPcs: bal.orderedPcs,
+          billedPcs: bal.billedPcs,
+          remainingPcs: bal.remainingPcs,
+          remainingKgs: bal.remainingKgs,
           isCompleted: bal.isCompleted,
         };
 

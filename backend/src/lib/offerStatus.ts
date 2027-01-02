@@ -4,6 +4,7 @@ export interface OfferItemBalanceInput {
   quantity: Prisma.Decimal | number | string;
   cancelQty: Prisma.Decimal | number | string;
   pcs: Prisma.Decimal | number | string;
+  kgs?: Prisma.Decimal | number | string;
   qtyType: string;
   isCleared: boolean;
   invoiceItems: Array<{
@@ -15,12 +16,17 @@ export interface OfferItemBalanceInput {
 }
 
 /**
- * Computes ordered, billed, and remaining quantities for a FinishOfferItem.
+ * Computes ordered, billed, and remaining quantities (plus independent Pcs & Kg balances)
+ * for a FinishOfferItem so partial invoices always carry forward accurate remaining counts.
  */
 export function computeOfferItemBalance(item: OfferItemBalanceInput): {
   orderedQty: number;
   billedQty: number;
   remainingQty: number;
+  orderedPcs: number;
+  billedPcs: number;
+  remainingPcs: number;
+  remainingKgs: number;
   isCompleted: boolean;
 } {
   const baseOrder = Number(item.quantity) > 0 ? Number(item.quantity) : Number(item.pcs);
@@ -29,6 +35,22 @@ export function computeOfferItemBalance(item: OfferItemBalanceInput): {
   const isPcs = unitUpper === 'PCS' || unitUpper === 'PIECE' || unitUpper === 'PIECES';
   const isKg = unitUpper === 'KG' || unitUpper === 'KGS' || unitUpper === 'KILOGRAM';
   const isBale = unitUpper === 'BALE' || unitUpper === 'BALES';
+
+  const billedPcs = Number(
+    item.invoiceItems.reduce((sum, inv) => sum + Number(inv.pcs ?? 0), 0).toFixed(2),
+  );
+  const orderedPcs = Math.max(0, Number(Number(item.pcs ?? 0).toFixed(2)));
+  const remainingPcs = item.isCleared
+    ? 0
+    : Math.max(0, Number((orderedPcs - billedPcs).toFixed(2)));
+
+  const billedKgs = Number(
+    item.invoiceItems.reduce((sum, inv) => sum + Number(inv.kgs ?? 0), 0).toFixed(2),
+  );
+  const orderedKgs = Math.max(0, Number(Number(item.kgs ?? 0).toFixed(2)));
+  const remainingKgs = item.isCleared
+    ? 0
+    : Math.max(0, Number((orderedKgs - billedKgs).toFixed(2)));
 
   const billedQty = Number(
     item.invoiceItems
@@ -58,6 +80,10 @@ export function computeOfferItemBalance(item: OfferItemBalanceInput): {
     orderedQty,
     billedQty,
     remainingQty,
+    orderedPcs,
+    billedPcs,
+    remainingPcs,
+    remainingKgs,
     isCompleted: item.isCleared || remainingQty <= 0,
   };
 }

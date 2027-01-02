@@ -354,6 +354,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             disabled={readOnly}
             title={effectiveTitle}
             data-required={isRequired ? 'true' : undefined}
+            data-error={error ? 'true' : undefined}
             data-enter-jump={enterJumpToId}
             style={FORM_SELECT_CHEVRON_STYLE}
             onFocus={(e) => {
@@ -385,6 +386,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             readOnly={readOnly}
             title={effectiveTitle}
             data-required={isRequired ? 'true' : undefined}
+            data-error={error ? 'true' : undefined}
             data-enter-jump={enterJumpToId}
             placeholder={placeholder}
             onFocus={(e) => {

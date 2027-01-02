@@ -62,6 +62,43 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // Block leaving a field that currently has a validation error (Enter / Tab / Arrows)
+      if (
+        (e.key === 'Tab' ||
+          e.key === 'Enter' ||
+          e.key === 'ArrowRight' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowUp') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isPaletteOpen &&
+        !e.defaultPrevented
+      ) {
+        const target = e.target as HTMLElement | null;
+        if (target && target.getAttribute('data-error') === 'true') {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            const isText =
+              target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'text';
+            if (isText) {
+              // Allow moving cursor inside the field to fix the error
+              const inp = target as HTMLInputElement;
+              const atStart = (inp.selectionStart ?? 0) === 0 && (inp.selectionEnd ?? 0) === 0;
+              const atEnd =
+                (inp.selectionStart ?? 0) === inp.value.length &&
+                (inp.selectionEnd ?? 0) === inp.value.length;
+              if ((e.key === 'ArrowLeft' && !atStart) || (e.key === 'ArrowRight' && !atEnd)) {
+                return;
+              }
+            }
+          }
+          e.preventDefault();
+          onStatusToast('Please fix the error in this field before moving to the next column.');
+          return;
+        }
+      }
+
       // Replace Tab navigation with Enter key inside forms (unless handled earlier or in palette/textarea/button)
       if (
         e.key === 'Enter' &&

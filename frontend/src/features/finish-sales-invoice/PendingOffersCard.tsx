@@ -39,6 +39,10 @@ export interface PendingOfferItemDto {
   orderedQty: number;
   billedQty: number;
   remainingQty: number;
+  orderedPcs?: number;
+  billedPcs?: number;
+  remainingPcs?: number;
+  remainingKgs?: number;
   isCompleted: boolean;
 }
 
@@ -341,6 +345,11 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                       <Badge tone="amber">
                         {item.remainingQty.toFixed(2)} {item.qtyType}
                       </Badge>
+                      {item.orderedPcs !== undefined && item.orderedPcs > 0 && item.qtyType.toUpperCase() !== 'PCS' && (
+                        <div className="text-[10px] text-slate-600 mt-0.5">
+                          {(item.remainingPcs ?? item.orderedPcs).toFixed(0)} Pcs rem.
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-slate-800 whitespace-nowrap">
                       ₹{item.rate.toFixed(2)}

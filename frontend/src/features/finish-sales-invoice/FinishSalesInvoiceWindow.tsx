@@ -846,11 +846,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         ? 'KG'
         : 'METER';
 
-    // Copy original offer values faithfully into their exact column (never convert Bale/Pcs/Kg into Meters)
+    // Copy remaining offer values faithfully into their exact column (never convert Bale/Pcs/Kg into Meters)
     const balesNum = isQtyBale ? qty : 0;
-    const pcsNum = isQtyPcs ? qty : offerItem.pcs > 0 ? offerItem.pcs : 0;
+    const remPcsVal =
+      offerItem.remainingPcs !== undefined ? offerItem.remainingPcs : offerItem.pcs;
+    const remKgsVal =
+      offerItem.remainingKgs !== undefined ? offerItem.remainingKgs : (offerItem.kgs ?? 0);
+    const pcsNum = isQtyPcs ? qty : remPcsVal > 0 ? remPcsVal : 0;
     const metersNum = isQtyMeter ? qty : 0;
-    const kgsNum = isQtyKg ? qty : (offerItem.kgs ?? 0) > 0 ? Number(offerItem.kgs) : 0;
+    const kgsNum = isQtyKg ? qty : remKgsVal > 0 ? Number(remKgsVal) : 0;
 
     const balesStr = balesNum > 0 ? String(balesNum) : '';
     const pcsStr = pcsNum > 0 ? String(pcsNum) : '';
@@ -1588,10 +1592,32 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && fieldErrors.suppBillNo) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onStatusToast(fieldErrors.suppBillNo);
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                  if (fieldErrors.suppBillNo) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onStatusToast(fieldErrors.suppBillNo);
+                    return;
+                  }
+                  const billNo = form.suppBillNo.trim().toUpperCase();
+                  if (form.supplierId && billNo) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const params = new URLSearchParams({ supplierId: form.supplierId, suppBillNo: billNo });
+                    if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
+                    void fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`)
+                      .then((res) => res.json().catch(() => ({ ok: true })))
+                      .then((data) => {
+                        if (data && data.ok === false && data.error) {
+                          setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', data.error);
+                        } else {
+                          document.getElementById('inv-supp-agent')?.focus();
+                        }
+                      })
+                      .catch(() => {
+                        document.getElementById('inv-supp-agent')?.focus();
+                      });
+                  }
                 }
               }}
               error={fieldErrors.suppBillNo}
