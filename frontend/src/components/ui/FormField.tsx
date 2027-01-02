@@ -209,20 +209,11 @@ export const FormField: React.FC<FormFieldProps> = ({
           (activeIdx >= 0 && metaItems[activeIdx]) ||
           metaItems[0];
         if (targetItem) {
-          selectAndClose(targetItem.value, Boolean(targetItem.value));
+          selectAndClose(targetItem.value, false);
         }
         return;
       }
-      // If a value is already selected, let Enter advance to the next column (do NOT reopen)
-      if (!value && !readOnly) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.nativeEvent.stopImmediatePropagation();
-        setMenuOpen(true);
-        const idx = rawMetaItems.findIndex((it) => it.value === value);
-        setActiveIdx(idx >= 0 ? idx : 0);
-        return;
-      }
+      // When closed, let global Enter handler advance to the next column (never reopen)
     }
     if (e.key === ' ' && e.currentTarget.tagName === 'BUTTON') {
       e.preventDefault();
@@ -293,11 +284,9 @@ export const FormField: React.FC<FormFieldProps> = ({
                   justSelectedRef.current = false;
                   return;
                 }
-                if (!value) {
-                  setMenuOpen(true);
-                  const idx = rawMetaItems.findIndex((it) => it.value === value);
-                  setActiveIdx(idx >= 0 ? idx : 0);
-                }
+                setMenuOpen(true);
+                const idx = rawMetaItems.findIndex((it) => it.value === value);
+                setActiveIdx(idx >= 0 ? idx : 0);
               }}
               onClick={() => {
                 if (readOnly) return;
