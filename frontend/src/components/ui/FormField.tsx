@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export interface SelectOptionItem {
   value: string;
   label: string;
+  meta?: string;
 }
 
 interface FormFieldProps {
@@ -73,14 +74,79 @@ export const FormField: React.FC<FormFieldProps> = ({
     ? options.map((opt) => ({ value: opt, label: opt }))
     : undefined;
 
-  const selectedLabel = normalizedOptions
-    ? normalizedOptions.find((opt) => opt.value === value)?.label ?? value
-    : value;
+  const hasMetaOptions = Boolean(normalizedOptions?.some((opt) => Boolean(opt.meta)));
+  const selectedOpt = normalizedOptions?.find((opt) => opt.value === value);
+  const selectedLabel = selectedOpt?.label ?? value;
   const effectiveTitle = selectedLabel
     ? hintTitle
       ? `${selectedLabel} — ${hintTitle}`
       : selectedLabel
     : hintTitle;
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(ev.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  const metaItems: SelectOptionItem[] = normalizedOptions
+    ? emptyOptionLabel !== undefined
+      ? [{ value: '', label: emptyOptionLabel }, ...normalizedOptions]
+      : normalizedOptions
+    : [];
+
+  const handleMetaKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (onKeyDown && (e.key === 'F2' || e.code === 'F2')) {
+      onKeyDown(e as unknown as React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (menuOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!menuOpen) {
+        setMenuOpen(true);
+        const idx = metaItems.findIndex((o) => o.value === value);
+        setActiveIdx(idx >= 0 ? idx : 0);
+      } else {
+        setActiveIdx((i) => Math.min(metaItems.length - 1, i + 1));
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (menuOpen) {
+        setActiveIdx((i) => Math.max(0, i - 1));
+      }
+      return;
+    }
+    if (e.key === 'Enter' && menuOpen && activeIdx >= 0 && metaItems[activeIdx]) {
+      e.preventDefault();
+      e.stopPropagation();
+      onChange(metaItems[activeIdx].value);
+      setMenuOpen(false);
+      return;
+    }
+    if (e.key === ' ') {
+      e.preventDefault();
+      setMenuOpen((o) => !o);
+    }
+  };
 
   const hasF2Shortcut = Boolean(onKeyDown && label.includes('(F2)'));
   const triggerF2FromLabel = () => {
@@ -125,8 +191,75 @@ export const FormField: React.FC<FormFieldProps> = ({
       >
         {labelContent}
       </label>
-      <div className="flex items-center gap-1 min-w-0">
-        {normalizedOptions ? (
+      <div className="flex items-center gap-1 min-w-0 relative" ref={wrapRef}>
+        {normalizedOptions && hasMetaOptions ? (
+          <div className="relative flex-1 min-w-0">
+            <button
+              id={id}
+              type="button"
+              disabled={readOnly}
+              title={effectiveTitle}
+              data-form-select="true"
+              data-enter-jump={enterJumpToId}
+              style={FORM_SELECT_CHEVRON_STYLE}
+              onFocus={() => {
+                if (readOnly) return;
+                setMenuOpen(true);
+                const idx = metaItems.findIndex((o) => o.value === value);
+                setActiveIdx(idx >= 0 ? idx : 0);
+              }}
+              onClick={() => {
+                if (readOnly) return;
+                setMenuOpen((o) => !o);
+              }}
+              onKeyDown={handleMetaKeyDown}
+              className={`${baseInput} appearance-none text-left truncate pl-2 pr-5 py-0 flex items-center`}
+            >
+              <span className={`truncate ${selectedOpt ? 'text-slate-900' : 'text-slate-500'}`}>
+                {selectedOpt ? selectedOpt.label : (emptyOptionLabel ?? 'Select...')}
+              </span>
+            </button>
+            {menuOpen && !readOnly && (
+              <div
+                role="listbox"
+                className="absolute left-0 top-full z-50 mt-0.5 max-h-56 min-w-full w-max max-w-[420px] overflow-y-auto rounded-md border border-slate-200 bg-white shadow-elevated py-0.5"
+              >
+                {metaItems.map((opt, idx) => {
+                  const isSelected = opt.value === value;
+                  const isActive = idx === activeIdx;
+                  return (
+                    <button
+                      key={`${opt.value}-${idx}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        onChange(opt.value);
+                        setMenuOpen(false);
+                      }}
+                      className={`w-full px-2 py-1 text-left text-[11px] flex items-center justify-between gap-2 transition-colors ${
+                        isSelected
+                          ? 'bg-brand-50 text-brand-800 font-semibold'
+                          : isActive
+                          ? 'bg-slate-100 text-slate-900'
+                          : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      {opt.meta && (
+                        <span className="shrink-0 rounded bg-slate-100 border border-slate-200/80 px-1.5 py-0 text-[9.5px] font-medium text-slate-600 uppercase">
+                          {opt.meta}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : normalizedOptions ? (
           <select
             id={id}
             value={value}

@@ -311,6 +311,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       parties.map((p) => ({
         value: p.id,
         label: p.name,
+        meta: p.city || undefined,
       })),
     [parties],
   );
@@ -320,6 +321,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       suppliers.map((s) => ({
         value: s.id,
         label: s.name,
+        meta: s.city || undefined,
       })),
     [suppliers],
   );

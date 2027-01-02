@@ -332,6 +332,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       parties.map((p) => ({
         value: p.id,
         label: p.name,
+        meta: p.city || undefined,
       })),
     [parties],
   );
@@ -341,6 +342,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       suppliers.map((s) => ({
         value: s.id,
         label: s.name,
+        meta: s.city || undefined,
       })),
     [suppliers],
   );
@@ -349,7 +351,8 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     () =>
       transports.map((t) => ({
         value: t.id,
-        label: t.city ? `${t.name} (${t.city})` : t.name,
+        label: t.name,
+        meta: t.city || undefined,
       })),
     [transports],
   );

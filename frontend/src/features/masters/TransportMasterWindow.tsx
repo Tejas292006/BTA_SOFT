@@ -95,9 +95,10 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
   };
 
   const cityOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = (ctx?.citiesList ?? []).map((c) => ({
+    const list: SelectOptionItem[] = (ctx?.citiesList ?? []).map((c) => ({
       value: c.name,
-      label: c.state ? `${c.name} (${c.state})` : c.name,
+      label: c.name,
+      meta: c.state || undefined,
     }));
     if (form.city && !list.some((c) => c.value === form.city)) {
       list.unshift({ value: form.city, label: form.city });
@@ -106,9 +107,10 @@ export const TransportMasterWindow: React.FC<TransportMasterWindowProps> = ({
   }, [ctx, form.city]);
 
   const stateOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = (ctx?.states ?? []).map((s) => ({
+    const list: SelectOptionItem[] = (ctx?.states ?? []).map((s) => ({
       value: s.name,
-      label: s.gstStateCode ? `${s.name} (${s.gstStateCode})` : s.name,
+      label: s.name,
+      meta: s.gstStateCode || undefined,
     }));
     if (form.state && !list.some((s) => s.value === form.state)) {
       list.unshift({ value: form.state, label: form.state });

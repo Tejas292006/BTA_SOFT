@@ -119,9 +119,10 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
   };
 
   const cityOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = (ctx?.citiesList ?? []).map((c) => ({
+    const list: SelectOptionItem[] = (ctx?.citiesList ?? []).map((c) => ({
       value: c.name,
-      label: c.state ? `${c.name} (${c.state})` : c.name,
+      label: c.name,
+      meta: c.state || undefined,
     }));
     if (form.city && !list.some((c) => c.value === form.city)) {
       list.unshift({ value: form.city, label: form.city });
@@ -133,7 +134,8 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
     () =>
       (ctx?.brokers ?? []).map((b) => ({
         value: b.id,
-        label: b.city ? `${b.name} (${b.role} · ${b.city})` : `${b.name} (${b.role})`,
+        label: b.name,
+        meta: b.city || b.role,
       })),
     [ctx],
   );
@@ -142,7 +144,8 @@ export const PartyMasterWindow: React.FC<PartyMasterWindowProps> = ({
     () =>
       (ctx?.transports ?? []).map((t) => ({
         value: t.id,
-        label: t.city ? `${t.name} (${t.city})` : t.name,
+        label: t.name,
+        meta: t.city || undefined,
       })),
     [ctx],
   );

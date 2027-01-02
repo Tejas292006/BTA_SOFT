@@ -45,7 +45,12 @@ export function useKeyboardShortcuts({
         !e.defaultPrevented
       ) {
         const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) {
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'SELECT' ||
+            target.getAttribute('data-form-select') === 'true')
+        ) {
           const jumpId = target.getAttribute('data-enter-jump');
           if (jumpId) {
             const jumpEl = document.getElementById(jumpId);
@@ -58,7 +63,7 @@ export function useKeyboardShortcuts({
 
           const focusables = Array.from(
             document.querySelectorAll<HTMLElement>(
-              'input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), button#workspace-save-btn:not([disabled])',
+              'input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
             ),
           ).filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
 

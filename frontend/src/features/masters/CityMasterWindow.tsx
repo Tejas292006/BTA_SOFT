@@ -78,9 +78,10 @@ export const CityMasterWindow: React.FC<CityMasterWindowProps> = ({
   };
 
   const stateOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = (ctx?.states ?? []).map((s) => ({
+    const list: SelectOptionItem[] = (ctx?.states ?? []).map((s) => ({
       value: s.id,
-      label: s.gstStateCode ? `${s.name} (${s.gstStateCode})` : s.name,
+      label: s.name,
+      meta: s.gstStateCode || undefined,
     }));
     if (form.state && !list.some((s) => s.value === form.stateId)) {
       list.unshift({ value: form.stateId || form.state, label: form.state });

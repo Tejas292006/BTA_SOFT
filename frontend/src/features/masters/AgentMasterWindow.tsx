@@ -100,9 +100,10 @@ export const AgentMasterWindow: React.FC<AgentMasterWindowProps> = ({
   };
 
   const cityOptions = useMemo<SelectOptionItem[]>(() => {
-    const list = (ctx?.citiesList ?? []).map((c) => ({
+    const list: SelectOptionItem[] = (ctx?.citiesList ?? []).map((c) => ({
       value: c.name,
-      label: c.state ? `${c.name} (${c.state})` : c.name,
+      label: c.name,
+      meta: c.state || undefined,
     }));
     if (form.city && !list.some((c) => c.value === form.city)) {
       list.unshift({ value: form.city, label: form.city });
