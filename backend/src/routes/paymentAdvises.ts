@@ -58,13 +58,17 @@ function paramStr(value: string | string[] | undefined): string {
 }
 
 function toPaymentModeEnum(val: unknown): PaymentMode {
-  const upper = String(val ?? 'NEFT_RTGS')
+  const upper = String(val ?? 'NET_BANKING')
     .trim()
     .toUpperCase()
     .replace(/[/\s-]+/g, '_');
   if (upper === 'CASH') return 'CASH';
   if (upper === 'CHEQUE' || upper === 'CHQ') return 'CHEQUE';
   if (upper === 'DD') return 'DD';
+  if (upper === 'NET_BANKING' || upper === 'NETBANKING') return 'NET_BANKING';
+  if (upper === 'TRANSFER') return 'TRANSFER';
+  if (upper === 'ONLINE') return 'ONLINE';
+  if (upper === 'BY_OS' || upper === 'BYOS') return 'BY_OS';
   if (upper === 'UPI') return 'UPI';
   if (upper === 'CREDIT') return 'CREDIT';
   return 'NEFT_RTGS';
@@ -80,11 +84,63 @@ function toPostAccountEnum(val: unknown): PostAccountType {
 }
 
 function toAdjustmentTypeEnum(val: unknown): AdjustmentType {
-  const upper = String(val ?? 'AGAINST_BILL').trim().toUpperCase().replace(/\s+/g, '_');
-  if (upper === 'ON_ACCOUNT' || upper === 'ON_AC') return 'ON_ACCOUNT';
-  if (upper === 'ADVANCE') return 'ADVANCE';
-  if (upper === 'CREDIT_NOTE') return 'CREDIT_NOTE';
-  return 'AGAINST_BILL';
+  const normalized = String(val ?? 'AGAINST REF/BILL')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  switch (normalized) {
+    case 'AGAINST_REF_BILL':
+      return 'AGAINST_REF_BILL';
+    case 'AGAINST_BILL':
+      return 'AGAINST_BILL';
+    case 'AGENCY_COMMISSION':
+      return 'AGENCY_COMMISSION';
+    case 'CARTAGE_FREIGHT':
+      return 'CARTAGE_FREIGHT';
+    case 'CASH_DISCOUNT':
+      return 'CASH_DISCOUNT';
+    case 'CLAIM_SHORTAGE':
+      return 'CLAIM_SHORTAGE';
+    case 'DD_COMMISSION':
+      return 'DD_COMMISSION';
+    case 'GOODS_RETURN':
+      return 'GOODS_RETURN';
+    case 'GST_ON_INTEREST':
+      return 'GST_ON_INTEREST';
+    case 'INSURANCE':
+      return 'INSURANCE';
+    case 'INTEREST':
+      return 'INTEREST';
+    case 'OLD_ON_A_C_AG_REF':
+    case 'OLD_ON_AC_AG_REF':
+      return 'OLD_ON_AC_AG_REF';
+    case 'OLD_ON_A_C_GR':
+    case 'OLD_ON_AC_GR':
+      return 'OLD_ON_AC_GR';
+    case 'OLD_ON_A_C_INTEREST':
+    case 'OLD_ON_AC_INTEREST':
+      return 'OLD_ON_AC_INTEREST';
+    case 'ON_ACCOUNT':
+    case 'ON_AC':
+      return 'ON_ACCOUNT';
+    case 'OTHER_MIS_DEDUCTION':
+      return 'OTHER_MIS_DEDUCTION';
+    case 'RATE_DIFF':
+      return 'RATE_DIFF';
+    case 'SUB_AGENCY_COMMISSION':
+      return 'SUB_AGENCY_COMMISSION';
+    case 'TDS_INTEREST':
+      return 'TDS_INTEREST';
+    case 'TDS_INVOICE':
+      return 'TDS_INVOICE';
+    case 'ADVANCE':
+      return 'ADVANCE';
+    case 'CREDIT_NOTE':
+      return 'CREDIT_NOTE';
+    default:
+      return 'AGAINST_REF_BILL';
+  }
 }
 
 interface NormalizedAdjustmentInput {

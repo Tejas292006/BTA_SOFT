@@ -17,13 +17,8 @@ import {
   SupplierOption,
   updateCachedEntryNumbers,
 } from '../../lib/workspaceStore';
-import {
-  OrderBillDto,
-  OrderPaymentSettlementCard,
-  OrderSettlementGroupDto,
-  PendingOrdersTotalsDto,
-  PendingPartySummaryDto,
-} from './OrderPaymentSettlementCard';
+import { OrderBillDto, OrderSettlementGroupDto } from './OrderPaymentSettlementCard';
+import { PendingBillsModal } from './PendingBillsModal';
 import { SavedPaymentAdviseDto, SavedPaymentAdvisesModal } from './SavedPaymentAdvisesModal';
 
 interface PaymentAdjustmentRow {
@@ -35,7 +30,7 @@ interface PaymentAdjustmentRow {
   invoiceId?: string;
   billNo: string;
   billDate: string;
-  dueBefore: string;
+  baseDue: string;
   adjAmount: string;
   billBalance: string;
   remark: string;
@@ -46,86 +41,230 @@ interface PaymentAdviseWindowProps {
   onStatusToast: (message: string) => void;
 }
 
+const PAYMENT_MODE_OPTIONS = [
+  'CASH',
+  'DD',
+  'NET BANKING',
+  'TRANSFER',
+  'CHEQUE',
+  'ONLINE',
+  'BY OS',
+];
+
+const ADJUSTMENT_TYPE_OPTIONS = [
+  'AGAINST REF/BILL',
+  'AGENCY COMMISSION',
+  'CARTAGE/FREIGHT',
+  'CASH DISCOUNT',
+  'CLAIM/SHORTAGE',
+  'DD COMMISSION',
+  'GOODS RETURN',
+  'GST ON INTEREST',
+  'INSURANCE',
+  'INTEREST',
+  'OLD ON A/C AG.REF.',
+  'OLD ON A/C GR',
+  'OLD ON A/C INTEREST',
+  'ON ACCOUNT',
+  'OTHER/MIS DEDUCTION',
+  'RATE DIFF.',
+  'SUB AGENCY COMMISSION',
+  'TDS (INTEREST)',
+  'TDS (INVOICE)',
+];
+
 const SUNDRY_FIELDS = [
-  { key: 'rdAmount', label: 'RD Amount', kind: 'LESS' },
-  { key: 'cdAmount', label: 'CD Amount', kind: 'LESS' },
-  { key: 'grAmount', label: 'GR Amount', kind: 'LESS' },
-  { key: 'agComm', label: 'Ag. Comm.', kind: 'LESS' },
-  { key: 'ddComm', label: 'DD Comm.', kind: 'LESS' },
-  { key: 'freight', label: 'Freight', kind: 'ADD' },
-  { key: 'insurance', label: 'Insurance', kind: 'ADD' },
-  { key: 'claimShort', label: 'Claim/Short', kind: 'LESS' },
-  { key: 'tdsAmount', label: 'TDS Amount', kind: 'LESS' },
-  { key: 'tdsOnInt', label: 'TDS On Int.', kind: 'LESS' },
-  { key: 'interest', label: 'Interest', kind: 'ADD' },
-  { key: 'ddChqAmt', label: 'DD/Chq Amt', kind: 'PAY' },
-  { key: 'onAcAmt', label: 'On A/c Amt', kind: 'PAY' },
-  { key: 'alreadyPaid', label: 'Already Paid', kind: 'INFO' },
+  { key: 'rdAmount', label: 'RD Amount' },
+  { key: 'cdAmount', label: 'CD Amount' },
+  { key: 'grAmount', label: 'GR Amount' },
+  { key: 'agComm', label: 'Ag. Comm.' },
+  { key: 'ddComm', label: 'DD Comm.' },
+  { key: 'freight', label: 'Freight' },
+  { key: 'insurance', label: 'Insurance' },
+  { key: 'claimShort', label: 'Claim/Short' },
+  { key: 'tdsAmount', label: 'TDS Amount' },
+  { key: 'tdsOnInt', label: 'TDS On Int.' },
+  { key: 'interest', label: 'Interest' },
+  { key: 'ddChqAmt', label: 'DD/Chq Amt' },
+  { key: 'onAcAmt', label: 'On A/c Amt' },
+  { key: 'alreadyPaid', label: 'Already Paid' },
 ] as const;
 
 type SundryKey = (typeof SUNDRY_FIELDS)[number]['key'];
 
-const EMPTY_SUNDRIES: Record<SundryKey, string> = {
-  rdAmount: '0.00',
-  cdAmount: '0.00',
-  grAmount: '0.00',
-  agComm: '0.00',
-  ddComm: '0.00',
-  freight: '0.00',
-  insurance: '0.00',
-  claimShort: '0.00',
-  tdsAmount: '0.00',
-  tdsOnInt: '0.00',
-  interest: '0.00',
-  ddChqAmt: '0.00',
-  onAcAmt: '0.00',
-  alreadyPaid: '0.00',
-};
-
-const EMPTY_TOTALS: PendingOrdersTotalsDto = {
-  totalOrderedValue: 0,
-  totalBilledAmount: 0,
-  totalPrevPaid: 0,
-  totalDue: 0,
-  pendingOrderCount: 0,
-  pendingBillCount: 0,
-};
-
 const createEmptyRow = (index: number): PaymentAdjustmentRow => ({
   id: `pa-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${index}`,
   srNo: String(index),
-  adjustmentType: 'AGAINST BILL',
+  adjustmentType: 'AGAINST REF/BILL',
   offerId: undefined,
   offerNo: '',
   invoiceId: undefined,
   billNo: '',
   billDate: '',
-  dueBefore: '',
+  baseDue: '',
   adjAmount: '',
   billBalance: '',
   remark: '',
 });
 
+function formatDisplayDate(iso: string): string {
+  const parts = (iso || '').slice(0, 10).split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+}
+
 function dbPaymentModeToUi(mode: string): string {
-  return mode === 'NEFT_RTGS' ? 'NEFT/RTGS' : mode;
+  const map: Record<string, string> = {
+    NET_BANKING: 'NET BANKING',
+    BY_OS: 'BY OS',
+    NEFT_RTGS: 'NET BANKING',
+    CASH: 'CASH',
+    DD: 'DD',
+    TRANSFER: 'TRANSFER',
+    CHEQUE: 'CHEQUE',
+    ONLINE: 'ONLINE',
+  };
+  return map[mode] ?? mode.replace(/_/g, ' ');
 }
 
 function dbAdjTypeToUi(adjType: string): string {
-  return adjType.replace(/_/g, ' ');
+  const map: Record<string, string> = {
+    AGAINST_REF_BILL: 'AGAINST REF/BILL',
+    AGAINST_BILL: 'AGAINST REF/BILL',
+    AGENCY_COMMISSION: 'AGENCY COMMISSION',
+    CARTAGE_FREIGHT: 'CARTAGE/FREIGHT',
+    CASH_DISCOUNT: 'CASH DISCOUNT',
+    CLAIM_SHORTAGE: 'CLAIM/SHORTAGE',
+    DD_COMMISSION: 'DD COMMISSION',
+    GOODS_RETURN: 'GOODS RETURN',
+    GST_ON_INTEREST: 'GST ON INTEREST',
+    INSURANCE: 'INSURANCE',
+    INTEREST: 'INTEREST',
+    OLD_ON_AC_AG_REF: 'OLD ON A/C AG.REF.',
+    OLD_ON_AC_GR: 'OLD ON A/C GR',
+    OLD_ON_AC_INTEREST: 'OLD ON A/C INTEREST',
+    ON_ACCOUNT: 'ON ACCOUNT',
+    OTHER_MIS_DEDUCTION: 'OTHER/MIS DEDUCTION',
+    RATE_DIFF: 'RATE DIFF.',
+    SUB_AGENCY_COMMISSION: 'SUB AGENCY COMMISSION',
+    TDS_INTEREST: 'TDS (INTEREST)',
+    TDS_INVOICE: 'TDS (INVOICE)',
+  };
+  return map[adjType] ?? adjType.replace(/_/g, ' ');
 }
 
 function isRowBlank(row: PaymentAdjustmentRow): boolean {
-  return (
-    !row.invoiceId &&
-    !row.offerId &&
-    !row.offerNo.trim() &&
-    !row.billNo.trim() &&
-    !(parseFloat(row.adjAmount) > 0)
-  );
+  return !row.invoiceId && !row.billNo.trim() && !(parseFloat(row.adjAmount) > 0);
 }
 
 function renumberRows(rows: PaymentAdjustmentRow[]): PaymentAdjustmentRow[] {
   return rows.map((r, idx) => ({ ...r, srNo: String(idx + 1) }));
+}
+
+function recomputeRunningBillBalances(rows: PaymentAdjustmentRow[]): PaymentAdjustmentRow[] {
+  const runningBalance = new Map<string, number>();
+
+  return rows.map((row) => {
+    const key = row.invoiceId || row.billNo.trim().toUpperCase();
+    if (!key) {
+      return { ...row, billBalance: '' };
+    }
+    const baseNum = parseFloat(row.baseDue);
+    const adjNum = parseFloat(row.adjAmount) || 0;
+    if (!Number.isFinite(baseNum) && !runningBalance.has(key)) {
+      return row;
+    }
+
+    const startBal = runningBalance.has(key)
+      ? (runningBalance.get(key) as number)
+      : Number.isFinite(baseNum)
+      ? baseNum
+      : 0;
+
+    const afterBal = Math.max(0, Number((startBal - adjNum).toFixed(2)));
+    runningBalance.set(key, afterBal);
+
+    return {
+      ...row,
+      billBalance: afterBal.toFixed(2),
+    };
+  });
+}
+
+function computeSundryTotals(rows: PaymentAdjustmentRow[]): Record<SundryKey, string> {
+  const sums: Record<SundryKey, number> = {
+    rdAmount: 0,
+    cdAmount: 0,
+    grAmount: 0,
+    agComm: 0,
+    ddComm: 0,
+    freight: 0,
+    insurance: 0,
+    claimShort: 0,
+    tdsAmount: 0,
+    tdsOnInt: 0,
+    interest: 0,
+    ddChqAmt: 0,
+    onAcAmt: 0,
+    alreadyPaid: 0,
+  };
+
+  for (const r of rows) {
+    const amt = parseFloat(r.adjAmount) || 0;
+    if (amt === 0) continue;
+    switch (r.adjustmentType) {
+      case 'RATE DIFF.':
+        sums.rdAmount += amt;
+        break;
+      case 'CASH DISCOUNT':
+        sums.cdAmount += amt;
+        break;
+      case 'GOODS RETURN':
+      case 'OLD ON A/C GR':
+        sums.grAmount += amt;
+        break;
+      case 'AGENCY COMMISSION':
+      case 'SUB AGENCY COMMISSION':
+        sums.agComm += amt;
+        break;
+      case 'DD COMMISSION':
+        sums.ddComm += amt;
+        break;
+      case 'CARTAGE/FREIGHT':
+        sums.freight += amt;
+        break;
+      case 'INSURANCE':
+        sums.insurance += amt;
+        break;
+      case 'CLAIM/SHORTAGE':
+      case 'OTHER/MIS DEDUCTION':
+        sums.claimShort += amt;
+        break;
+      case 'TDS (INVOICE)':
+        sums.tdsAmount += amt;
+        break;
+      case 'TDS (INTEREST)':
+        sums.tdsOnInt += amt;
+        break;
+      case 'INTEREST':
+      case 'GST ON INTEREST':
+      case 'OLD ON A/C INTEREST':
+        sums.interest += amt;
+        break;
+      case 'AGAINST REF/BILL':
+      case 'OLD ON A/C AG.REF.':
+        sums.ddChqAmt += amt;
+        break;
+      case 'ON ACCOUNT':
+        sums.onAcAmt += amt;
+        break;
+      default:
+        break;
+    }
+  }
+
+  return Object.fromEntries(
+    Object.entries(sums).map(([k, v]) => [k, v.toFixed(2)]),
+  ) as Record<SundryKey, string>;
 }
 
 export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
@@ -136,10 +275,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
   const [parties, setParties] = useState<PartyOption[]>(() => initialCache?.parties ?? []);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>(() => initialCache?.suppliers ?? []);
-  const [paymentModesMaster, setPaymentModesMaster] = useState<PaymentModeOption[]>(
+  const [, setPaymentModesMaster] = useState<PaymentModeOption[]>(
     () => initialCache?.paymentModes ?? [],
   );
-  const [, setCities] = useState<string[]>(() => initialCache?.cities ?? []);
 
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [isLoadingContext, setIsLoadingContext] = useState(!initialCache);
@@ -147,7 +285,33 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [billPickerRowId, setBillPickerRowId] = useState<string | null>(null);
   const { openF2Master } = useF2Navigation();
+
+  const [orders, setOrders] = useState<OrderSettlementGroupDto[]>([]);
+  const [unlinkedBills, setUnlinkedBills] = useState<OrderBillDto[]>([]);
+  const [isLoadingPending, setIsLoadingPending] = useState(false);
+
+  const [form, setForm] = useState(() => {
+    const entry = String(initialCache?.nextPaymentEntryNo ?? 1);
+    return {
+      entryNo: entry,
+      adviseNo: entry,
+      adviseDate: initialCache?.serverDate ?? getLocalTodayIso(),
+      partyId: '',
+      supplierId: '',
+      paymentMode: 'NET BANKING',
+      netAmount: '',
+      chqNo: '',
+      chqDate: initialCache?.serverDate ?? getLocalTodayIso(),
+      bankBranch: '',
+      narrRemark: '',
+      longNarration: '',
+    };
+  });
+
+  const [rows, setRows] = useState<PaymentAdjustmentRow[]>([createEmptyRow(1)]);
+  const [selectedRowId, setSelectedRowId] = useState(rows[0].id);
 
   const applyF2Selection = (kind: F2FieldKind, rec: Record<string, unknown>) => {
     const id = String(rec.id ?? '');
@@ -175,60 +339,27 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       }
     };
 
-  const [orders, setOrders] = useState<OrderSettlementGroupDto[]>([]);
-  const [unlinkedBills, setUnlinkedBills] = useState<OrderBillDto[]>([]);
-  const [pendingSummaries, setPendingSummaries] = useState<PendingPartySummaryDto[]>([]);
-  const [pendingTotals, setPendingTotals] = useState<PendingOrdersTotalsDto>(EMPTY_TOTALS);
-  const [isLoadingPending, setIsLoadingPending] = useState(false);
-
-  const [form, setForm] = useState(() => ({
-    entryNo: String(initialCache?.nextPaymentEntryNo ?? 1),
-    adviseNo: '',
-    adviseDate: initialCache?.serverDate ?? getLocalTodayIso(),
-    partyId: '',
-    supplierId: '',
-    paymentMode: 'NEFT/RTGS',
-    chqNo: '',
-    chqDate: '',
-    bankBranch: '',
-    narrRemark: '',
-    calcIn: 'NET AMT',
-    commPercent: '',
-    commAmt: '0.00',
-    postAccount: 'SUPPLIER',
-    postLedger: 'NO',
-    longNarration: '',
-  }));
-
-  const [rows, setRows] = useState<PaymentAdjustmentRow[]>([createEmptyRow(1)]);
-  const [selectedRowId, setSelectedRowId] = useState(rows[0].id);
-  const [sundries, setSundries] = useState<Record<SundryKey, string>>({ ...EMPTY_SUNDRIES });
-
   const applyNewEntryForm = useCallback((nextEntryNo: number, serverDate: string) => {
     const firstRow = createEmptyRow(1);
+    const entry = String(nextEntryNo);
     setEditingPaymentId(null);
     setErrorMessage(null);
     setForm({
-      entryNo: String(nextEntryNo),
-      adviseNo: '',
+      entryNo: entry,
+      adviseNo: entry,
       adviseDate: serverDate,
       partyId: '',
       supplierId: '',
-      paymentMode: 'NEFT/RTGS',
+      paymentMode: 'NET BANKING',
+      netAmount: '',
       chqNo: '',
-      chqDate: '',
+      chqDate: serverDate,
       bankBranch: '',
       narrRemark: '',
-      calcIn: 'NET AMT',
-      commPercent: '',
-      commAmt: '0.00',
-      postAccount: 'SUPPLIER',
-      postLedger: 'NO',
       longNarration: '',
     });
     setRows([firstRow]);
     setSelectedRowId(firstRow.id);
-    setSundries({ ...EMPTY_SUNDRIES });
   }, []);
 
   const loadWorkspace = useCallback(
@@ -241,7 +372,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         setParties(data.parties);
         setSuppliers(data.suppliers);
         setPaymentModesMaster(data.paymentModes);
-        setCities(data.cities);
 
         if (resetForm) {
           applyNewEntryForm(data.nextPaymentEntryNo, data.serverDate);
@@ -267,34 +397,32 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         setParties(data.parties);
         setSuppliers(data.suppliers);
         setPaymentModesMaster(data.paymentModes);
-        setCities(data.cities);
       }),
     [],
   );
 
   const fetchPendingOrders = useCallback(
     async (partyId: string, supplierId: string, excludePaymentId: string | null) => {
+      if (!partyId || !supplierId) {
+        setOrders([]);
+        setUnlinkedBills([]);
+        return;
+      }
       setIsLoadingPending(true);
       try {
-        const params = new URLSearchParams();
-        if (partyId) params.set('partyId', partyId);
-        if (supplierId) params.set('supplierId', supplierId);
+        const params = new URLSearchParams({ partyId, supplierId });
         if (excludePaymentId) params.set('excludePaymentId', excludePaymentId);
 
         const res = await fetch(`/api/payment-advises/pending-orders?${params.toString()}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || 'Failed to load pending orders & bills.');
+          throw new Error(data.error || 'Failed to load pending bills.');
         }
 
         setOrders(data.orders ?? []);
         setUnlinkedBills(data.unlinkedBills ?? []);
-        setPendingSummaries(data.summaries ?? []);
-        setPendingTotals(data.totals ?? EMPTY_TOTALS);
       } catch (err) {
-        onStatusToast(
-          err instanceof Error ? err.message : 'Failed to load pending orders & bills.',
-        );
+        onStatusToast(err instanceof Error ? err.message : 'Failed to load pending bills.');
       } finally {
         setIsLoadingPending(false);
       }
@@ -305,6 +433,19 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
   useEffect(() => {
     void fetchPendingOrders(form.partyId, form.supplierId, editingPaymentId);
   }, [form.partyId, form.supplierId, editingPaymentId, fetchPendingOrders]);
+
+  const availableBills = useMemo<OrderBillDto[]>(() => {
+    const map = new Map<string, OrderBillDto>();
+    for (const o of orders) {
+      for (const b of o.bills) {
+        map.set(b.invoiceId, b);
+      }
+    }
+    for (const b of unlinkedBills) {
+      map.set(b.invoiceId, b);
+    }
+    return Array.from(map.values()).sort((a, b) => a.billDate.localeCompare(b.billDate));
+  }, [orders, unlinkedBills]);
 
   const partySelectOptions = useMemo<SelectOptionItem[]>(
     () =>
@@ -326,143 +467,50 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     [suppliers],
   );
 
-  const paymentModeOptions = useMemo<SelectOptionItem[]>(() => {
-    const map = new Map<string, SelectOptionItem>();
-    for (const pm of paymentModesMaster) {
-      if (pm.name !== 'CREDIT') {
-        map.set(pm.name, { value: pm.name, label: pm.name });
-      }
-    }
-    if (map.size === 0) {
-      for (const fallback of ['NEFT/RTGS', 'CHEQUE', 'DD', 'CASH', 'UPI']) {
-        map.set(fallback, { value: fallback, label: fallback });
-      }
-    }
-    if (form.paymentMode && !map.has(form.paymentMode)) {
-      map.set(form.paymentMode, { value: form.paymentMode, label: form.paymentMode });
-    }
-    return Array.from(map.values());
-  }, [paymentModesMaster, form.paymentMode]);
+  const paymentModeOptions = useMemo<SelectOptionItem[]>(
+    () => PAYMENT_MODE_OPTIONS.map((m) => ({ value: m, label: m })),
+    [],
+  );
 
-  const offerSelectOptions = useMemo<SelectOptionItem[]>(() => {
-    const map = new Map<string, SelectOptionItem>();
-    for (const o of orders) {
-      const val = o.offerNo || String(o.offerEntryNo);
-      map.set(val, {
-        value: val,
-        label: `#${o.offerEntryNo}${o.offerNo && o.offerNo !== String(o.offerEntryNo) ? ` (${o.offerNo})` : ''} · Due ₹${o.billsDueAmount.toFixed(2)}`,
-      });
-    }
-    for (const r of rows) {
-      if (r.offerNo && !map.has(r.offerNo)) {
-        map.set(r.offerNo, { value: r.offerNo, label: r.offerNo });
-      }
-    }
-    return Array.from(map.values());
-  }, [orders, rows]);
+  const sundries = useMemo(() => computeSundryTotals(rows), [rows]);
+
+  const totalAdj = useMemo(
+    () => Number(((parseFloat(sundries.ddChqAmt) || 0) + (parseFloat(sundries.onAcAmt) || 0)).toFixed(2)),
+    [sundries.ddChqAmt, sundries.onAcAmt],
+  );
+
+  const balanceAmount = useMemo(() => {
+    const net = parseFloat(form.netAmount) || 0;
+    return Number((net - totalAdj).toFixed(2));
+  }, [form.netAmount, totalAdj]);
 
   const columns = useMemo<TableColumn<PaymentAdjustmentRow>[]>(
     () => [
-      { key: 'srNo', header: 'Sr', widthClass: 'w-10', readOnly: true, tabular: true },
+      { key: 'srNo', header: 'Sr-No', widthClass: 'w-[5%]', readOnly: true, tabular: true },
       {
         key: 'adjustmentType',
-        header: 'Adjustment Type',
-        widthClass: 'min-w-[140px]',
-        options: ['AGAINST BILL', 'ADVANCE', 'ON ACCOUNT', 'CREDIT NOTE'],
+        header: 'Adjustment Type/Name',
+        widthClass: 'w-[24%]',
+        options: ADJUSTMENT_TYPE_OPTIONS,
       },
       {
-        key: 'offerNo',
-        header: 'Order / Offer #',
-        widthClass: 'w-32',
+        key: 'billNo',
+        header: 'Bill No.',
+        widthClass: 'w-[12%]',
         tabular: true,
-        placeholder: 'Offer #',
-        ...(offerSelectOptions.length > 0
-          ? { optionItems: offerSelectOptions, emptyOptionLabel: 'Select Order...' }
-          : {}),
+        placeholder: 'F2 / Enter',
       },
-      { key: 'billNo', header: 'Bill / Inv #', widthClass: 'w-28', tabular: true, placeholder: 'Bill #' },
-      { key: 'billDate', header: 'Bill Date', widthClass: 'w-28', tabular: true, placeholder: 'YYYY-MM-DD' },
-      { key: 'dueBefore', header: 'Bill Due', widthClass: 'w-24', align: 'right', readOnly: true, tabular: true },
-      { key: 'adjAmount', header: 'Paid / Adj. Amt', widthClass: 'w-28', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'billBalance', header: 'Dues After', widthClass: 'w-28', align: 'right', readOnly: true, tabular: true },
-      { key: 'remark', header: 'Remark / Narration', widthClass: 'min-w-[150px]' },
+      { key: 'billDate', header: 'Bill Date', widthClass: 'w-[12%]', tabular: true, readOnly: true },
+      { key: 'adjAmount', header: 'Adj. Amount', widthClass: 'w-[13%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'billBalance', header: 'Bill Balance', widthClass: 'w-[13%]', align: 'right', readOnly: true, tabular: true },
+      { key: 'remark', header: 'Remark/Narration', widthClass: 'w-[21%]', placeholder: 'Note' },
     ],
-    [offerSelectOptions],
-  );
-
-  const sundrySummary = useMemo(() => {
-    let deductions = 0;
-    let additions = 0;
-    for (const f of SUNDRY_FIELDS) {
-      const val = parseFloat(sundries[f.key]) || 0;
-      if (f.kind === 'LESS') deductions += val;
-      if (f.kind === 'ADD') additions += val;
-    }
-    return {
-      deductions: Number(deductions.toFixed(2)),
-      additions: Number(additions.toFixed(2)),
-    };
-  }, [sundries]);
-
-  const totals = useMemo(() => {
-    const totalDueBefore = rows.reduce((s, r) => s + (parseFloat(r.dueBefore) || 0), 0);
-    const totalAdj = rows.reduce((s, r) => s + (parseFloat(r.adjAmount) || 0), 0);
-    const totalRemainingDue = rows.reduce((s, r) => s + (parseFloat(r.billBalance) || 0), 0);
-    const ddChq = parseFloat(sundries.ddChqAmt) || 0;
-    const netCashOrBank =
-      ddChq > 0
-        ? ddChq
-        : Math.max(0, Number((totalAdj - sundrySummary.deductions + sundrySummary.additions).toFixed(2)));
-    return {
-      dueBefore: totalDueBefore.toFixed(2),
-      adj: totalAdj.toFixed(2),
-      bal: totalRemainingDue.toFixed(2),
-      netCashOrBank: netCashOrBank.toFixed(2),
-      totalAdjNum: totalAdj,
-    };
-  }, [rows, sundries.ddChqAmt, sundrySummary]);
-
-  const recomputeCommission = useCallback(
-    (pctStr: string, adjTotal: number, calcIn: string, curDeductions: number) => {
-      const pct = parseFloat(pctStr) || 0;
-      if (pct <= 0) return;
-      const base = calcIn === 'GROSS AMT' ? adjTotal + curDeductions : adjTotal;
-      const computed = ((base * pct) / 100).toFixed(2);
-      setForm((prev) => ({ ...prev, commAmt: computed }));
-    },
     [],
   );
 
   const updateField = (key: keyof typeof form) => (value: string) => {
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (key === 'commPercent') {
-        const pct = parseFloat(value) || 0;
-        const base =
-          next.calcIn === 'GROSS AMT'
-            ? totals.totalAdjNum + sundrySummary.deductions
-            : totals.totalAdjNum;
-        next.commAmt = pct > 0 ? ((base * pct) / 100).toFixed(2) : '0.00';
-      } else if (key === 'calcIn') {
-        const pct = parseFloat(next.commPercent) || 0;
-        if (pct > 0) {
-          const base =
-            value === 'GROSS AMT'
-              ? totals.totalAdjNum + sundrySummary.deductions
-              : totals.totalAdjNum;
-          next.commAmt = ((base * pct) / 100).toFixed(2);
-        }
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [key]: value }));
   };
-
-  useEffect(() => {
-    const pct = parseFloat(form.commPercent) || 0;
-    if (pct > 0) {
-      recomputeCommission(form.commPercent, totals.totalAdjNum, form.calcIn, sundrySummary.deductions);
-    }
-  }, [totals.totalAdjNum, sundrySummary.deductions, form.commPercent, form.calcIn, recomputeCommission]);
 
   const handlePartyOrSupplierSelect = (partyId: string, supplierId: string) => {
     setForm((prev) => ({ ...prev, partyId, supplierId }));
@@ -473,244 +521,59 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     }
   };
 
-  const billToRow = (bill: OrderBillDto, srNo: number, payAmount: number): PaymentAdjustmentRow => {
-    const clampedPay = Math.max(0, Number(payAmount.toFixed(2)));
-    const remainingDue = Math.max(0, Number((bill.dueAmount - clampedPay).toFixed(2)));
+  const handleBillSelected = (bill: OrderBillDto) => {
+    if (!billPickerRowId) return;
+    const targetRowId = billPickerRowId;
+    const billDisplay = bill.suppBillNo || String(bill.entryNo);
     const offerLabel =
-      bill.offerNo ||
-      (bill.linkedOfferNos.length > 0 ? bill.linkedOfferNos[0] : '');
-    return {
-      id: `pa-bill-${bill.invoiceId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      srNo: String(srNo),
-      adjustmentType: 'AGAINST BILL',
-      offerId: bill.offerId ?? undefined,
-      offerNo: offerLabel,
-      invoiceId: bill.invoiceId,
-      billNo: bill.billNo,
-      billDate: bill.billDate,
-      dueBefore: bill.dueAmount.toFixed(2),
-      adjAmount: clampedPay.toFixed(2),
-      billBalance: remainingDue.toFixed(2),
-      remark: remainingDue > 0.009 ? `Partial (Due ₹${remainingDue.toFixed(2)})` : 'Full Bill Settled',
-    };
-  };
-
-  const handleToggleBill = (bill: OrderBillDto, checked: boolean) => {
-    if (!form.supplierId && bill.supplierId) {
-      setForm((prev) => ({ ...prev, supplierId: bill.supplierId }));
-    }
-
-    if (checked) {
-      setRows((prev) => {
-        if (prev.some((r) => r.invoiceId === bill.invoiceId)) return prev;
-        const nonBlank = prev.filter((r) => !isRowBlank(r));
-        const newRow = billToRow(bill, nonBlank.length + 1, bill.dueAmount);
-        const nextRows = renumberRows([...nonBlank, newRow]);
-        setSelectedRowId(newRow.id);
-        return nextRows;
-      });
-      onStatusToast(`Added Bill #${bill.entryNo} (Due ₹${bill.dueAmount.toFixed(2)}) to adjustment grid.`);
-    } else {
-      setRows((prev) => {
-        const remaining = prev.filter((r) => r.invoiceId !== bill.invoiceId);
-        if (remaining.length === 0) {
-          const empty = createEmptyRow(1);
-          setSelectedRowId(empty.id);
-          return [empty];
-        }
-        const nextRows = renumberRows(remaining);
-        setSelectedRowId(nextRows[0].id);
-        return nextRows;
-      });
-    }
-  };
-
-  const handleAddOrderAdvance = (order: OrderSettlementGroupDto) => {
-    if (!form.supplierId && order.supplierId) {
-      setForm((prev) => ({ ...prev, supplierId: order.supplierId }));
-    }
-    setRows((prev) => {
-      const nonBlank = prev.filter((r) => !isRowBlank(r));
-      const newRow: PaymentAdjustmentRow = {
-        id: `pa-adv-${order.offerId}-${Date.now()}`,
-        srNo: String(nonBlank.length + 1),
-        adjustmentType: 'ADVANCE',
-        offerId: order.offerId,
-        offerNo: order.offerNo || String(order.offerEntryNo),
-        invoiceId: undefined,
-        billNo: '',
-        billDate: order.offerDate,
-        dueBefore: order.unbilledValue > 0 ? order.unbilledValue.toFixed(2) : '0.00',
-        adjAmount: order.unbilledValue > 0 ? order.unbilledValue.toFixed(2) : '0.00',
-        billBalance: '0.00',
-        remark: `Order #${order.offerEntryNo} Advance`,
-      };
-      setSelectedRowId(newRow.id);
-      return renumberRows([...nonBlank, newRow]);
-    });
-    onStatusToast(`Added Order #${order.offerEntryNo} Advance row.`);
-  };
-
-  const handleSettleFullOrder = (order: OrderSettlementGroupDto) => {
-    if (!form.supplierId && order.supplierId) {
-      setForm((prev) => ({ ...prev, supplierId: order.supplierId }));
-    }
-    const pendingBills = order.bills.filter((b) => b.dueAmount > 0.009);
-    if (pendingBills.length === 0) {
-      handleAddOrderAdvance(order);
-      return;
-    }
+      bill.offerNo || (bill.linkedOfferNos.length > 0 ? bill.linkedOfferNos[0] : '');
 
     setRows((prev) => {
-      const orderBillIds = new Set(pendingBills.map((b) => b.invoiceId));
-      const kept = prev.filter((r) => !isRowBlank(r) && !(r.invoiceId && orderBillIds.has(r.invoiceId)));
-      const added = pendingBills.map((b, i) => billToRow(b, kept.length + i + 1, b.dueAmount));
-      const next = renumberRows([...kept, ...added]);
-      if (added[0]) setSelectedRowId(added[0].id);
-      return next;
-    });
-    onStatusToast(`Loaded all ${pendingBills.length} pending bill(s) for Order #${order.offerEntryNo}.`);
-  };
-
-  const handleAllocateOrderAmount = (order: OrderSettlementGroupDto, amount: number) => {
-    if (!form.supplierId && order.supplierId) {
-      setForm((prev) => ({ ...prev, supplierId: order.supplierId }));
-    }
-    let remainingBudget = Number(amount.toFixed(2));
-    const pendingBills = order.bills.filter((b) => b.dueAmount > 0.009);
-    const allocatedRows: PaymentAdjustmentRow[] = [];
-
-    for (const bill of pendingBills) {
-      if (remainingBudget <= 0.009) break;
-      const payHere = Math.min(bill.dueAmount, remainingBudget);
-      remainingBudget = Number((remainingBudget - payHere).toFixed(2));
-      allocatedRows.push(billToRow(bill, allocatedRows.length + 1, payHere));
-    }
-
-    if (remainingBudget > 0.009) {
-      allocatedRows.push({
-        id: `pa-adv-${order.offerId}-${Date.now()}`,
-        srNo: String(allocatedRows.length + 1),
-        adjustmentType: 'ADVANCE',
-        offerId: order.offerId,
-        offerNo: order.offerNo || String(order.offerEntryNo),
-        invoiceId: undefined,
-        billNo: '',
-        billDate: order.offerDate,
-        dueBefore: order.unbilledValue > 0 ? order.unbilledValue.toFixed(2) : '0.00',
-        adjAmount: remainingBudget.toFixed(2),
-        billBalance: Math.max(0, Number((order.unbilledValue - remainingBudget).toFixed(2))).toFixed(2),
-        remark: `Order #${order.offerEntryNo} Advance`,
+      const updated = prev.map((row) => {
+        if (row.id !== targetRowId) return row;
+        return {
+          ...row,
+          invoiceId: bill.invoiceId,
+          offerId: bill.offerId ?? undefined,
+          offerNo: offerLabel,
+          billNo: billDisplay,
+          billDate: formatDisplayDate(bill.billDate),
+          baseDue: bill.dueAmount.toFixed(2),
+        };
       });
-    }
-
-    setRows((prev) => {
-      const orderBillIds = new Set(pendingBills.map((b) => b.invoiceId));
-      const kept = prev.filter(
-        (r) =>
-          !isRowBlank(r) &&
-          !(r.invoiceId && orderBillIds.has(r.invoiceId)) &&
-          !(r.offerId === order.offerId && !r.invoiceId),
-      );
-      const next = renumberRows([...kept, ...allocatedRows]);
-      if (allocatedRows[0]) setSelectedRowId(allocatedRows[0].id);
-      return next;
+      return recomputeRunningBillBalances(updated);
     });
-    onStatusToast(`Allocated ₹${amount.toFixed(2)} across Order #${order.offerEntryNo}.`);
-  };
 
-  const handleAutoAllocateAll = (amount: number) => {
-    let remainingBudget = Number(amount.toFixed(2));
-    const allocatedRows: PaymentAdjustmentRow[] = [];
-
-    // 1. Settle bills chronologically by Finish Offer (Order) first
-    for (const order of orders) {
-      if (remainingBudget <= 0.009) break;
-      const pendingBills = order.bills.filter((b) => b.dueAmount > 0.009);
-      for (const bill of pendingBills) {
-        if (remainingBudget <= 0.009) break;
-        const payHere = Math.min(bill.dueAmount, remainingBudget);
-        remainingBudget = Number((remainingBudget - payHere).toFixed(2));
-        allocatedRows.push(billToRow(bill, allocatedRows.length + 1, payHere));
-      }
-    }
-
-    // 2. Then settle any unlinked direct bills chronologically
-    for (const bill of unlinkedBills) {
-      if (remainingBudget <= 0.009) break;
-      if (bill.dueAmount <= 0.009) continue;
-      const payHere = Math.min(bill.dueAmount, remainingBudget);
-      remainingBudget = Number((remainingBudget - payHere).toFixed(2));
-      allocatedRows.push(billToRow(bill, allocatedRows.length + 1, payHere));
-    }
-
-    // 3. Any remaining excess goes onto an unbilled open Order or On Account
-    if (remainingBudget > 0.009) {
-      const openOrder = orders.find((o) => !o.isSettled) ?? orders[0];
-      allocatedRows.push({
-        id: `pa-excess-${Date.now()}`,
-        srNo: String(allocatedRows.length + 1),
-        adjustmentType: openOrder ? 'ADVANCE' : 'ON ACCOUNT',
-        offerId: openOrder?.offerId,
-        offerNo: openOrder ? openOrder.offerNo || String(openOrder.offerEntryNo) : '',
-        invoiceId: undefined,
-        billNo: '',
-        billDate: getLocalTodayIso(),
-        dueBefore: '0.00',
-        adjAmount: remainingBudget.toFixed(2),
-        billBalance: '0.00',
-        remark: openOrder ? `Excess / Advance on Order #${openOrder.offerEntryNo}` : 'On Account Excess',
-      });
-    }
-
-    if (allocatedRows.length === 0) {
-      onStatusToast('No pending bills or orders available to allocate.');
-      return;
-    }
-
-    const next = renumberRows(allocatedRows);
-    setRows(next);
-    setSelectedRowId(next[0].id);
-    onStatusToast(
-      `Auto-settled ₹${amount.toFixed(2)} order-wise across ${next.length} row(s).`,
-    );
+    window.setTimeout(() => {
+      document.getElementById(`cell-${targetRowId}-adjAmount`)?.focus();
+    }, 30);
+    onStatusToast(`Selected Bill ${billDisplay} (Balance ₹${bill.dueAmount.toFixed(2)}).`);
   };
 
   const handleCellChange = (rowId: string, key: keyof PaymentAdjustmentRow, value: string) => {
-    setRows((prev) =>
-      prev.map((row) => {
+    setRows((prev) => {
+      const updated = prev.map((row) => {
         if (row.id !== rowId) return row;
-        const updated: PaymentAdjustmentRow = { ...row, [key]: value };
-
-        if (key === 'offerNo') {
-          const matchedOrder = orders.find(
-            (o) =>
-              (o.offerNo || String(o.offerEntryNo)).toUpperCase() === value.trim().toUpperCase() ||
-              String(o.offerEntryNo) === value.trim(),
+        const nextRow = { ...row, [key]: value };
+        if (key === 'billNo' && value.trim()) {
+          const matched = availableBills.find(
+            (b) =>
+              (b.suppBillNo ?? '').toUpperCase() === value.trim().toUpperCase() ||
+              String(b.entryNo) === value.trim(),
           );
-          if (matchedOrder) {
-            updated.offerId = matchedOrder.offerId;
+          if (matched) {
+            nextRow.invoiceId = matched.invoiceId;
+            nextRow.offerId = matched.offerId ?? undefined;
+            nextRow.offerNo =
+              matched.offerNo || (matched.linkedOfferNos.length > 0 ? matched.linkedOfferNos[0] : '');
+            nextRow.billDate = formatDisplayDate(matched.billDate);
+            nextRow.baseDue = matched.dueAmount.toFixed(2);
           }
         }
-
-        if (key === 'adjAmount') {
-          const dueBefore = parseFloat(updated.dueBefore);
-          const adjAmt = parseFloat(value) || 0;
-          if (Number.isFinite(dueBefore) && dueBefore > 0) {
-            const rem = Math.max(0, Number((dueBefore - adjAmt).toFixed(2)));
-            updated.billBalance = rem.toFixed(2);
-            if (updated.invoiceId) {
-              updated.remark =
-                rem > 0.009 ? `Partial (Due ₹${rem.toFixed(2)})` : 'Full Bill Settled';
-            }
-          } else {
-            updated.billBalance = '0.00';
-          }
-        }
-
-        return updated;
-      }),
-    );
+        return nextRow;
+      });
+      return recomputeRunningBillBalances(updated);
+    });
   };
 
   const deleteRow = (rowId: string) => {
@@ -720,7 +583,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       setSelectedRowId(fresh.id);
       return;
     }
-    const remaining = renumberRows(rows.filter((r) => r.id !== rowId));
+    const remaining = recomputeRunningBillBalances(renumberRows(rows.filter((r) => r.id !== rowId)));
     setRows(remaining);
     setSelectedRowId(remaining[0].id);
   };
@@ -730,20 +593,16 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     setErrorMessage(null);
     setForm({
       entryNo: String(payment.entryNo),
-      adviseNo: payment.adviseNo ?? '',
+      adviseNo: payment.adviseNo ?? String(payment.entryNo),
       adviseDate: payment.adviseDate.slice(0, 10),
       partyId: payment.partyId,
       supplierId: payment.supplierId,
       paymentMode: dbPaymentModeToUi(payment.paymentMode),
+      netAmount: Number(payment.netAmount).toFixed(2),
       chqNo: payment.chqDdNo ?? '',
       chqDate: payment.chqDdDate ? payment.chqDdDate.slice(0, 10) : '',
       bankBranch: payment.bankBranch ?? '',
       narrRemark: payment.narrRemark ?? '',
-      calcIn: payment.calculationIn === 'GROSS_AMT' ? 'GROSS AMT' : 'NET AMT',
-      commPercent: Number(payment.commPercent) > 0 ? String(payment.commPercent) : '',
-      commAmt: Number(payment.commAmount).toFixed(2),
-      postAccount: payment.postAccount || 'SUPPLIER',
-      postLedger: payment.postLedger ? 'YES' : 'NO',
       longNarration: payment.longNarration ?? '',
     });
 
@@ -751,25 +610,20 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       const mapped: PaymentAdjustmentRow[] = payment.adjustments.map((adj, idx) => {
         const adjAmt = Number(adj.adjAmount);
         const bal = Number(adj.billBalance);
-        const dueBefore = adj.invoiceId ? Number((adjAmt + bal).toFixed(2)) : 0;
+        const base = Number((adjAmt + bal).toFixed(2));
         return {
           id: adj.id || `loaded-pa-${idx}`,
           srNo: String(adj.srNo),
           adjustmentType: dbAdjTypeToUi(adj.adjustmentType),
           offerId: adj.offerId ?? adj.offer?.id ?? undefined,
           offerNo:
-            adj.offerNo ??
-            (adj.offer ? adj.offer.offerNo ?? String(adj.offer.entryNo) : ''),
+            adj.offerNo ?? (adj.offer ? adj.offer.offerNo ?? String(adj.offer.entryNo) : ''),
           invoiceId: adj.invoiceId ?? undefined,
           billNo:
             adj.billNo ??
-            (adj.invoice
-              ? adj.invoice.suppBillNo
-                ? `${adj.invoice.entryNo} (${adj.invoice.suppBillNo})`
-                : String(adj.invoice.entryNo)
-              : ''),
-          billDate: adj.billDate ? adj.billDate.slice(0, 10) : '',
-          dueBefore: dueBefore > 0 ? dueBefore.toFixed(2) : '',
+            (adj.invoice ? adj.invoice.suppBillNo || String(adj.invoice.entryNo) : ''),
+          billDate: adj.billDate ? formatDisplayDate(adj.billDate) : '',
+          baseDue: base > 0 ? base.toFixed(2) : '',
           adjAmount: adjAmt.toFixed(2),
           billBalance: bal.toFixed(2),
           remark: adj.remark ?? '',
@@ -781,28 +635,6 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       const empty = createEmptyRow(1);
       setRows([empty]);
       setSelectedRowId(empty.id);
-    }
-
-    if (payment.sundryBreakdown) {
-      const sb = payment.sundryBreakdown;
-      setSundries({
-        rdAmount: Number(sb.rdAmount).toFixed(2),
-        cdAmount: Number(sb.cdAmount).toFixed(2),
-        grAmount: Number(sb.grAmount).toFixed(2),
-        agComm: Number(sb.agComm).toFixed(2),
-        ddComm: Number(sb.ddComm).toFixed(2),
-        freight: Number(sb.freight).toFixed(2),
-        insurance: Number(sb.insurance).toFixed(2),
-        claimShort: Number(sb.claimShort).toFixed(2),
-        tdsAmount: Number(sb.tdsAmount).toFixed(2),
-        tdsOnInt: Number(sb.tdsOnInt).toFixed(2),
-        interest: Number(sb.interest).toFixed(2),
-        ddChqAmt: Number(sb.ddChqAmt).toFixed(2),
-        onAcAmt: Number(sb.onAcAmt).toFixed(2),
-        alreadyPaid: Number(sb.alreadyPaid).toFixed(2),
-      });
-    } else {
-      setSundries({ ...EMPTY_SUNDRIES });
     }
 
     onStatusToast(`Loaded Payment Advise #${payment.entryNo} for editing.`);
@@ -823,8 +655,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     }
 
     const activeRows = rows.filter((r) => !isRowBlank(r));
-    if (activeRows.length === 0 && !(parseFloat(sundries.ddChqAmt) > 0)) {
-      const msg = 'Select at least one Order / Bill or enter a Payment amount before saving.';
+    if (activeRows.length === 0) {
+      const msg = 'Add at least one adjustment row before saving.';
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
@@ -843,7 +675,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          adviseNo: form.adviseNo,
+          adviseNo: form.adviseNo || form.entryNo,
           adviseDate: form.adviseDate,
           partyId: form.partyId,
           supplierId: form.supplierId,
@@ -852,12 +684,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           chqDdDate: form.chqDate || null,
           bankBranch: form.bankBranch,
           narrRemark: form.narrRemark,
-          calculationIn: form.calcIn,
-          commPercent: form.commPercent || 0,
-          commAmount: form.commAmt || 0,
-          postAccount: form.postAccount,
-          postLedger: form.postLedger,
-          netAmount: totals.adj,
+          netAmount: parseFloat(form.netAmount) || totalAdj,
           longNarration: form.longNarration,
           adjustments: activeRows.map((r) => ({
             adjustmentType: r.adjustmentType,
@@ -865,7 +692,11 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
             offerNo: r.offerNo || null,
             invoiceId: r.invoiceId || null,
             billNo: r.billNo || null,
-            billDate: r.billDate || null,
+            billDate: r.billDate
+              ? r.billDate.includes('/')
+                ? r.billDate.split('/').reverse().join('-')
+                : r.billDate
+              : null,
             adjAmount: r.adjAmount || 0,
             billBalance: r.billBalance || 0,
             remark: r.remark || null,
@@ -880,14 +711,13 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       }
 
       const savedEntryNo = payload.item?.entryNo ?? form.entryNo;
-      const remDue = Number(payload.item?.balanceAmount ?? 0);
       if (typeof payload.nextEntryNo === 'number') {
         updateCachedEntryNumbers({ nextPaymentEntryNo: payload.nextEntryNo });
       }
       onStatusToast(
         isEditing
-          ? `Updated Payment Advise #${savedEntryNo} (Remaining Dues: ₹${remDue.toFixed(2)}).`
-          : `Saved Payment Advise #${savedEntryNo} (Remaining Dues: ₹${remDue.toFixed(2)}).`,
+          ? `Updated Payment Advise #${savedEntryNo}.`
+          : `Saved Payment Advise #${savedEntryNo}.`,
       );
 
       await loadWorkspace(true, true);
@@ -912,9 +742,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         if (!res.ok) {
           throw new Error(payload.error || 'Failed to delete Payment Advise.');
         }
-        onStatusToast(
-          `Deleted Payment Advise #${form.entryNo} and restored bill dues.`,
-        );
+        onStatusToast(`Deleted Payment Advise #${form.entryNo} and restored bill dues.`);
         await loadWorkspace(true, true);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to delete Payment Advise.';
@@ -980,9 +808,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         </div>
       )}
 
-      {/* 3-Card Header */}
+      {/* 2-Card Header matching Soft Tex layout */}
       <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-        <Card className="xl:col-span-4">
+        <Card className="xl:col-span-6">
           <CardHeader
             title="Party & Advise Info"
             icon="account_balance_wallet"
@@ -995,7 +823,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-6 gap-1.5">
             <FormField
               id="pa-entry"
               label="Entry No."
@@ -1004,6 +832,15 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               highlight
               readOnly
               tabular
+              className="sm:col-span-2"
+            />
+            <FormField
+              id="pa-no"
+              label="Advise No."
+              value={form.adviseNo}
+              onChange={updateField('adviseNo')}
+              tabular
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-date"
@@ -1012,12 +849,29 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.adviseDate}
               onChange={updateField('adviseDate')}
               tabular
+              className="sm:col-span-2"
             />
             <FormField
-              id="pa-no"
-              label="Advise No."
-              value={form.adviseNo}
-              onChange={updateField('adviseNo')}
+              id="pa-party"
+              label="Party Name (F2) *"
+              value={form.partyId}
+              onChange={(val) => handlePartyOrSupplierSelect(val, form.supplierId)}
+              optionItems={partySelectOptions}
+              emptyOptionLabel="Select Party..."
+              onKeyDown={openF2OnKey('party')}
+              hintTitle="Press F2 to open Party Master"
+              className="sm:col-span-2"
+            />
+            <FormField
+              id="pa-supp"
+              label="Supplier Name (F2) *"
+              value={form.supplierId}
+              onChange={(val) => handlePartyOrSupplierSelect(form.partyId, val)}
+              optionItems={supplierSelectOptions}
+              emptyOptionLabel="Select Supplier..."
+              onKeyDown={openF2OnKey('supplier')}
+              hintTitle="Press F2 to open Supplier Master"
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-mode"
@@ -1027,58 +881,31 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               optionItems={paymentModeOptions}
               onKeyDown={openF2OnKey('paymentMode')}
               hintTitle="Press F2 to open Payment Mode Master"
-            />
-            <FormField
-              id="pa-party"
-              label="Party Name (F2)"
-              value={form.partyId}
-              onChange={(val) => handlePartyOrSupplierSelect(val, form.supplierId)}
-              optionItems={partySelectOptions}
-              emptyOptionLabel="Select Party..."
-              onKeyDown={openF2OnKey('party')}
-              hintTitle="Press F2 to open Party Master"
-              className="col-span-2"
-            />
-            <FormField
-              id="pa-supp"
-              label="Supplier Name (F2)"
-              value={form.supplierId}
-              onChange={(val) => handlePartyOrSupplierSelect(form.partyId, val)}
-              optionItems={supplierSelectOptions}
-              emptyOptionLabel="Select Supplier..."
-              onKeyDown={openF2OnKey('supplier')}
-              hintTitle="Press F2 to open Supplier Master"
-              className="col-span-2"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
 
-        <Card className="xl:col-span-4">
+        <Card className="xl:col-span-6">
           <CardHeader title="Instrument & Bank Details" icon="account_balance" />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-6 gap-1.5">
             <FormField
               id="pa-net"
-              label="Total Settled Amt"
-              value={totals.adj}
-              onChange={() => {}}
-              readOnly
+              label="Net Amount *"
+              value={form.netAmount}
+              onChange={updateField('netAmount')}
+              placeholder="0.00"
               highlight
               tabular
-            />
-            <FormField
-              id="pa-due-rem"
-              label="Remaining Dues"
-              value={totals.bal}
-              onChange={() => {}}
-              readOnly
-              tabular
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-chq-no"
-              label="Chq / DD / UTR No"
+              label="Chq / DD No"
               value={form.chqNo}
               onChange={updateField('chqNo')}
               tabular
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-chq-date"
@@ -1087,168 +914,111 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.chqDate}
               onChange={updateField('chqDate')}
               tabular
+              className="sm:col-span-2"
             />
             <FormField
               id="pa-bank"
               label="Bank / Branch"
               value={form.bankBranch}
               onChange={updateField('bankBranch')}
-              className="col-span-2"
+              className="sm:col-span-3"
             />
             <FormField
               id="pa-remark"
               label="Narr / Remark"
               value={form.narrRemark}
               onChange={updateField('narrRemark')}
-              className="col-span-2"
-            />
-          </div>
-        </Card>
-
-        <Card className="xl:col-span-4">
-          <CardHeader title="Commission & Ledger Posting" icon="settings_suggest" />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            <FormField
-              id="pa-calc-in"
-              label="Calculation In"
-              value={form.calcIn}
-              onChange={updateField('calcIn')}
-              options={['NET AMT', 'GROSS AMT']}
-              className="col-span-2"
-            />
-            <FormField
-              id="pa-comm-pct"
-              label="Comm %"
-              value={form.commPercent}
-              onChange={updateField('commPercent')}
-              placeholder="0.00"
-              tabular
-            />
-            <FormField
-              id="pa-comm-amt"
-              label="Comm. Amt"
-              value={form.commAmt}
-              onChange={updateField('commAmt')}
-              tabular
-            />
-            <FormField
-              id="pa-post-acc"
-              label="Post Account"
-              value={form.postAccount}
-              onChange={updateField('postAccount')}
-              options={['SUPPLIER', 'PARTY']}
-              className="col-span-2"
-            />
-            <FormField
-              id="pa-post-ldg"
-              label="Post Ledger"
-              value={form.postLedger}
-              onChange={updateField('postLedger')}
-              options={['NO', 'YES']}
-              className="col-span-2"
+              className="sm:col-span-3"
             />
           </div>
         </Card>
       </div>
 
-      {/* Main Middle Split: Left 9 cols (Order Settlement + Bill Grid), Right 3 cols (Sundry Breakdown) */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5">
-        <div className="xl:col-span-9 flex flex-col gap-2 min-h-0">
-          {/* Order-Wise Finish Offer & Bills Settlement Panel */}
-          <OrderPaymentSettlementCard
-            partySelected={Boolean(form.partyId)}
-            supplierSelected={Boolean(form.supplierId)}
-            loading={isLoadingPending}
-            orders={orders}
-            unlinkedBills={unlinkedBills}
-            summaries={pendingSummaries}
-            totals={pendingTotals}
-            activeAdjustments={rows}
-            onSelectPartySupplier={(pId, sId) => handlePartyOrSupplierSelect(pId, sId)}
-            onToggleBill={handleToggleBill}
-            onSettleFullOrder={handleSettleFullOrder}
-            onAllocateOrderAmount={handleAllocateOrderAmount}
-            onAddOrderAdvance={handleAddOrderAdvance}
-            onAutoAllocateAll={handleAutoAllocateAll}
-          />
-
-          {/* Main Adjustment Table */}
-          <Card className="flex-1 min-h-0 flex flex-col">
-            <CardHeader
-              title="Order & Bill Adjustment Grid"
-              subtitle="Edit Paid / Adj. Amt to make partial payments — Dues After updates automatically"
-              icon="receipt"
-              action={
+      {/* Main Split: Adjustment Grid (9 cols) + Total Of Add And Less Sundry (3 cols) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+        <Card className="xl:col-span-9 flex flex-col min-h-0 overflow-hidden">
+          <CardHeader
+            title="Payment Adjustment Grid"
+            subtitle="Press Enter or F2 in Bill No. (or click Select Bill) to pick from Pending/Outstanding Bills"
+            icon="receipt"
+            action={
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="list_alt"
+                  onClick={() => setBillPickerRowId(selectedRowId || rows[0]?.id || null)}
+                >
+                  Select Bill
+                </Button>
                 <Button variant="outline" size="sm" icon="add" onClick={() => handleAction('add')}>
                   Add Row
                 </Button>
-              }
-            />
-            <DataTable
-              columns={columns}
-              rows={rows}
-              selectedRowId={selectedRowId}
-              onSelectRow={setSelectedRowId}
-              onCellChange={handleCellChange}
-              onDeleteRow={deleteRow}
-            />
-            <div className="shrink-0 px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-4 text-[11px]">
-                <span className="text-slate-600">
-                  Due Before:{' '}
-                  <strong className="font-mono text-slate-900">₹{totals.dueBefore}</strong>
-                </span>
-                <span className="text-slate-600">
-                  Settled:{' '}
-                  <strong className="font-mono text-brand-700">₹{totals.adj}</strong>
-                </span>
-                <span className="text-slate-600">
-                  Remaining Dues:{' '}
-                  <strong
-                    className={`font-mono ${
-                      parseFloat(totals.bal) > 0.009 ? 'text-amber-700' : 'text-emerald-700'
-                    }`}
-                  >
-                    ₹{totals.bal}
-                  </strong>
-                </span>
-                <span className="text-slate-600">
-                  Net Bank/Cash:{' '}
-                  <strong className="font-mono text-slate-900">₹{totals.netCashOrBank}</strong>
-                </span>
               </div>
-              <div className="flex-1 min-w-[240px] max-w-md">
-                <input
-                  id="long-narration"
-                  type="text"
-                  value={form.longNarration}
-                  onChange={(e) => updateField('longNarration')(e.target.value)}
-                  placeholder="Long narration for ledger voucher..."
-                  aria-label="Long Narration"
-                  className="w-full h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <Card className="xl:col-span-3 flex flex-col min-h-0">
-          <CardHeader
-            title="Add / Less Sundry Breakdown"
-            subtitle={`Less ₹${sundrySummary.deductions.toFixed(2)} · Add ₹${sundrySummary.additions.toFixed(2)}`}
-            icon="list_alt"
+            }
           />
-          <div className="p-2.5 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-x-2 gap-y-1.5 content-start">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            selectedRowId={selectedRowId}
+            onSelectRow={setSelectedRowId}
+            onCellChange={handleCellChange}
+            onCellKeyDown={(rowId, key, e) => {
+              if (key === 'billNo' && (e.key === 'F2' || e.key === 'Enter')) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSelectedRowId(rowId);
+                setBillPickerRowId(rowId);
+              }
+            }}
+            onDeleteRow={deleteRow}
+          />
+          <div className="shrink-0 px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-5 text-xs">
+              <span className="text-slate-600">
+                Balance Amount:{' '}
+                <strong
+                  className={`font-mono ${
+                    Math.abs(balanceAmount) > 0.009 ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
+                >
+                  ₹{balanceAmount.toFixed(2)}
+                </strong>
+              </span>
+              <span className="text-slate-600">
+                Total Adj.:{' '}
+                <strong className="font-mono text-brand-700">₹{totalAdj.toFixed(2)}</strong>
+              </span>
+            </div>
+            <div className="flex-1 min-w-[220px] max-w-lg flex items-center gap-2">
+              <label htmlFor="long-narration" className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                Long Narration :
+              </label>
+              <input
+                id="long-narration"
+                type="text"
+                value={form.longNarration}
+                onChange={(e) => updateField('longNarration')(e.target.value)}
+                placeholder="Narration..."
+                className="flex-1 h-7 rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+              />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="xl:col-span-3 flex flex-col min-h-0 overflow-hidden">
+          <CardHeader title="Total Of Add And Less Sundry" icon="calculate" />
+          <div className="p-2 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-x-2 gap-y-1 content-start">
             {SUNDRY_FIELDS.map((field) => (
               <div key={field.key} className="flex flex-col gap-0.5">
-                <label className="text-[10px] font-medium text-slate-500 truncate">{field.label}</label>
+                <label className="text-[9.5px] font-medium text-slate-600 truncate">
+                  {field.label}
+                </label>
                 <input
                   type="text"
+                  readOnly
                   value={sundries[field.key]}
-                  onChange={(e) =>
-                    setSundries((prev) => ({ ...prev, [field.key]: e.target.value }))
-                  }
-                  className="h-7 rounded-md border border-slate-200 px-2 text-right font-mono text-xs tabular-nums focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+                  className="h-6 rounded border border-slate-200 bg-slate-50 px-1.5 text-right font-mono text-[11px] font-semibold text-slate-800 tabular-nums cursor-default"
                 />
               </div>
             ))}
@@ -1262,10 +1032,20 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
             ? `Editing Payment Advise #${form.entryNo}`
             : `Payment Advise #${form.entryNo}`
         }
-        hints={['F1 Next Step', 'Order-wise FIFO', 'Partial Bill Dues', 'ESC Close']}
+        hints={['F2 / Enter on Bill No. Pick Bill', 'Running Bill Balance', 'ESC Close']}
         showPrint
         isBusy={isSaving}
         onAction={handleAction}
+      />
+
+      <PendingBillsModal
+        isOpen={Boolean(billPickerRowId)}
+        bills={availableBills}
+        loading={isLoadingPending}
+        partySelected={Boolean(form.partyId)}
+        supplierSelected={Boolean(form.supplierId)}
+        onClose={() => setBillPickerRowId(null)}
+        onSelectBill={handleBillSelected}
       />
 
       <SavedPaymentAdvisesModal
