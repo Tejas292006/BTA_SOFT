@@ -10,14 +10,16 @@ export const RATE_ON_OPTIONS = [
 ];
 
 /**
- * Extracts a numeric multiplier from a strictly mathematical cut name
- * (e.g. "1.20", "2.5", "1.20 MTR", "1.20 M").
- * Returns null for non-numeric cuts like "LUMP", "THAN", "FENT", or empty strings.
+ * Extracts a numeric multiplier from a mathematical cut name
+ * (e.g. "1.20", "2.5", "1.20 MTR", "2.20 R.CUT", "6.30 SAREE").
+ * Returns null for text-only cuts like "LUMP", "THAN", "FENT", "PCS", or empty strings.
  */
 export function extractCutNumericValue(cutStr: string): number | null {
   const trimmed = cutStr.trim();
   if (!trimmed) return null;
-  const match = trimmed.match(/^(\d+(?:\.\d+)?)(?:\s*(?:m|mtr|mtrs|meter|meters))?$/i);
+  // Reject range expressions like "1-2" or "1.0-1.5"
+  if (/^\d+(?:\.\d+)?\s*[-–]\s*\d/.test(trimmed)) return null;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)\b/);
   if (!match) return null;
   const parsed = Number.parseFloat(match[1]);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;

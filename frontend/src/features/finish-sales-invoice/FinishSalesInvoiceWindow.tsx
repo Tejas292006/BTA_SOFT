@@ -1016,7 +1016,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             }
           }
         }
-        if (key === 'cut' || key === 'pcs') {
+        if (key === 'cut' || key === 'pcs' || key === 'itemName') {
           const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
           if (calcMeters !== null) {
             updated.meters = calcMeters;
