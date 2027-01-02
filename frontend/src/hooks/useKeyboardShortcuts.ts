@@ -52,6 +52,17 @@ export function useKeyboardShortcuts({
             target.getAttribute('data-form-select') === 'true')
         ) {
           const jumpId = target.getAttribute('data-enter-jump');
+          if (target.getAttribute('data-required') === 'true') {
+            const rawVal =
+              target.getAttribute('data-form-select') === 'true'
+                ? (target.getAttribute('data-value') ?? '').trim()
+                : ((target as HTMLInputElement | HTMLSelectElement).value ?? '').trim();
+            if (!rawVal) {
+              e.preventDefault();
+              onStatusToast('This field is compulsory — please fill or select a value first.');
+              return;
+            }
+          }
           if (jumpId) {
             const jumpEl = document.getElementById(jumpId);
             if (jumpEl && typeof jumpEl.focus === 'function') {

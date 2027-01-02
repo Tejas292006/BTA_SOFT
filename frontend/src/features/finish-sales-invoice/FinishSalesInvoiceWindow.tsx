@@ -177,6 +177,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const [isLoadingContext, setIsLoadingContext] = useState(!initialCache);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const [isSavedInvoicesOpen, setIsSavedInvoicesOpen] = useState(false);
   const { openF2Master } = useF2Navigation();
@@ -326,6 +336,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       const nextSundries = buildDefaultSundryRows(latestSundryMasters);
       setEditingInvoiceId(null);
       setErrorMessage(null);
+      setFieldErrors({});
       setLrDateTouched(false);
       setForm({
         entryNo: String(nextEntryNo),
@@ -456,6 +467,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   }, [form.partyId, form.supplierId, editingInvoiceId, fetchPendingOffersForSelection]);
 
   const updateField = (key: keyof typeof form) => (value: string) => {
+    clearFieldError(key);
     if (key === 'lrDate') {
       setLrDateTouched(true);
       setForm((prev) => ({ ...prev, lrDate: value }));
@@ -1173,54 +1185,41 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     }, 0);
   };
 
+  const setFieldErrorAndFocus = (key: string, fieldId: string, msg: string) => {
+    setFieldErrors((prev) => ({ ...prev, [key]: msg }));
+    setErrorMessage(msg);
+    onStatusToast(msg);
+    focusField(fieldId);
+  };
+
   const handleSaveEntry = async () => {
+    setFieldErrors({});
     if (!form.billDate.trim()) {
-      const msg = 'Bill Date is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-date');
+      setFieldErrorAndFocus('billDate', 'inv-date', 'Bill Date is compulsory.');
       return;
     }
     if (!form.partyId) {
-      const msg = 'Party Name is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-party');
+      setFieldErrorAndFocus('partyId', 'inv-party', 'Party Name is compulsory.');
       return;
     }
     if (!form.supplierId) {
-      const msg = 'Supplier Name is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-supp');
+      setFieldErrorAndFocus('supplierId', 'inv-supp', 'Supplier Name is compulsory.');
       return;
     }
     if (!form.suppBillNo.trim()) {
-      const msg = 'Supplier Bill No. is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-supp-bill');
+      setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', 'Supplier Bill No. is compulsory.');
       return;
     }
     if (!form.despatch.trim()) {
-      const msg = 'Despatch is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-despatch');
+      setFieldErrorAndFocus('despatch', 'inv-despatch', 'Despatch is compulsory.');
       return;
     }
     if (!form.transportId) {
-      const msg = 'Transport is compulsory.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-transport');
+      setFieldErrorAndFocus('transportId', 'inv-transport', 'Transport is compulsory.');
       return;
     }
     if (!(parseFloat(form.totalBales) > 0)) {
-      const msg = 'Total Bales is compulsory and must be greater than 0.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-bales');
+      setFieldErrorAndFocus('totalBales', 'inv-bales', 'Must be greater than 0.');
       return;
     }
 
@@ -1278,17 +1277,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     const manualNetTrimmed = form.manualNetAmount.trim();
     const manualNetNum = parseFloat(manualNetTrimmed);
     if (!manualNetTrimmed || !Number.isFinite(manualNetNum) || !(manualNetNum > 0)) {
-      const msg = 'Manual Net Amount is compulsory and must be greater than 0.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-manual-net');
+      setFieldErrorAndFocus('manualNetAmount', 'inv-manual-net', 'Enter Net Amount (> 0).');
       return;
     }
     if (Math.abs(manualNetNum - calcNetNum) >= 0.01) {
-      const msg = `Net Amount mismatch: Manual ₹${manualNetNum.toFixed(2)} must equal calculated Net Amount ₹${calcNetNum.toFixed(2)}.`;
-      setErrorMessage(msg);
-      onStatusToast(msg);
-      focusField('inv-manual-net');
+      setFieldErrorAndFocus(
+        'manualNetAmount',
+        'inv-manual-net',
+        `Must equal calculated ₹${calcNetNum.toFixed(2)}.`,
+      );
       return;
     }
 
@@ -1363,8 +1360,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       await loadInvoiceContext(true, true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Finish Sales Invoice.';
-      setErrorMessage(msg);
-      onStatusToast(msg);
+      const lower = msg.toLowerCase();
+      if (lower.includes('supplier bill no')) {
+        setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', msg);
+      } else if (lower.includes('net amount')) {
+        setFieldErrorAndFocus('manualNetAmount', 'inv-manual-net', msg);
+      } else {
+        setErrorMessage(msg);
+        onStatusToast(msg);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -1484,6 +1488,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               type="date"
               value={form.billDate}
               onChange={updateField('billDate')}
+              error={fieldErrors.billDate}
               tabular
               className="col-span-2"
             />
@@ -1491,9 +1496,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               id="inv-party"
               label="Party Name (F2) *"
               value={form.partyId}
-              onChange={handlePartyChange}
+              onChange={(val) => {
+                clearFieldError('partyId');
+                handlePartyChange(val);
+              }}
               optionItems={partySelectOptions}
               emptyOptionLabel="Select Party..."
+              error={fieldErrors.partyId}
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
               className="col-span-2"
@@ -1502,9 +1511,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               id="inv-supp"
               label="Supplier Name (F2) *"
               value={form.supplierId}
-              onChange={handleSupplierChange}
+              onChange={(val) => {
+                clearFieldError('supplierId');
+                handleSupplierChange(val);
+              }}
               optionItems={supplierSelectOptions}
               emptyOptionLabel="Select Supplier..."
+              error={fieldErrors.supplierId}
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
               className="col-span-2"
@@ -1514,6 +1527,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Supp. Bill No. *"
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
+              error={fieldErrors.suppBillNo}
               tabular
               className="col-span-2"
             />
@@ -1541,6 +1555,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('despatch')}
               options={citySelectOptions}
               emptyOptionLabel="Select City..."
+              error={fieldErrors.despatch}
               onKeyDown={openF2OnKey('city')}
               hintTitle="Press F2 to open City Master"
               className="col-span-2"
@@ -1552,6 +1567,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('transportId')}
               optionItems={transportSelectOptions}
               emptyOptionLabel="Select Transport..."
+              error={fieldErrors.transportId}
               onKeyDown={openF2OnKey('transport')}
               hintTitle="Press F2 to open Transport Master"
               className="col-span-2"
@@ -1577,6 +1593,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Total Bales *"
               value={form.totalBales}
               onChange={updateField('totalBales')}
+              error={fieldErrors.totalBales}
               tabular
               className="col-span-2"
             />
@@ -1585,6 +1602,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Net Amount *"
               value={form.manualNetAmount}
               onChange={updateField('manualNetAmount')}
+              error={fieldErrors.manualNetAmount}
               placeholder="Enter Net Amt"
               highlight
               tabular

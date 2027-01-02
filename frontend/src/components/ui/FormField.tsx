@@ -24,6 +24,8 @@ interface FormFieldProps {
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement | HTMLSelectElement>;
   hintTitle?: string;
   enterJumpToId?: string;
+  error?: string;
+  required?: boolean;
 }
 
 const FORM_SELECT_CHEVRON_STYLE: React.CSSProperties = {
@@ -55,17 +57,26 @@ export const FormField: React.FC<FormFieldProps> = ({
   onKeyDown,
   hintTitle,
   enterJumpToId,
+  error,
+  required,
 }) => {
-  const baseInput = `w-full h-7 py-0 rounded border leading-normal transition-colors focus:outline-none focus:ring-1 focus:ring-brand-500/20 focus:border-brand-600 ${
+  const isRequired = Boolean(required || label.includes('*'));
+  const baseInput = `w-full h-7 py-0 rounded border leading-normal transition-colors focus:outline-none focus:ring-1 ${
+    error
+      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
+      : 'focus:ring-brand-500/20 focus:border-brand-600'
+  } ${
     type === 'date' ? 'px-1.5 text-[10.5px]' : 'px-2 text-[11px]'
   } ${
     tabular ? 'font-mono tabular-nums' : 'font-sans'
   } ${
     readOnly
       ? 'bg-slate-50 text-slate-600 border-slate-200 cursor-default'
-      : highlight
+      : highlight && !error
       ? 'bg-amber-50/70 text-slate-900 border-amber-300 font-semibold'
-      : 'bg-white text-slate-900 border-slate-200 hover:border-slate-300'
+      : !error
+      ? 'bg-white text-slate-900 border-slate-200 hover:border-slate-300'
+      : 'text-slate-900'
   }`;
 
   const normalizedOptions: SelectOptionItem[] | undefined = optionItems
@@ -89,6 +100,9 @@ export const FormField: React.FC<FormFieldProps> = ({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const justSelectedRef = useRef(false);
+  const restoreZeroRef = useRef<string | null>(null);
+  const isDefaultZero = (v: string) => /^0+(?:\.0+)?$/.test(v.trim());
 
   useEffect(() => {
     if (!menuOpen) {
@@ -126,6 +140,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     : rawMetaItems;
 
   const selectAndClose = (val: string) => {
+    justSelectedRef.current = true;
     onChange(val);
     setMenuOpen(false);
     setSearchQuery('');
@@ -238,8 +253,20 @@ export const FormField: React.FC<FormFieldProps> = ({
               disabled={readOnly}
               title={effectiveTitle}
               data-form-select="true"
+              data-required={isRequired ? 'true' : undefined}
+              data-value={value}
               data-enter-jump={enterJumpToId}
               style={FORM_SELECT_CHEVRON_STYLE}
+              onFocus={() => {
+                if (readOnly) return;
+                if (justSelectedRef.current) {
+                  justSelectedRef.current = false;
+                  return;
+                }
+                setMenuOpen(true);
+                const idx = rawMetaItems.findIndex((it) => it.value === value);
+                setActiveIdx(idx >= 0 ? idx : 0);
+              }}
               onClick={() => {
                 if (readOnly) return;
                 setMenuOpen((o) => {
@@ -326,6 +353,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={value}
             disabled={readOnly}
             title={effectiveTitle}
+            data-required={isRequired ? 'true' : undefined}
             data-enter-jump={enterJumpToId}
             style={FORM_SELECT_CHEVRON_STYLE}
             onFocus={(e) => {
@@ -356,8 +384,29 @@ export const FormField: React.FC<FormFieldProps> = ({
             value={value}
             readOnly={readOnly}
             title={effectiveTitle}
+            data-required={isRequired ? 'true' : undefined}
             data-enter-jump={enterJumpToId}
             placeholder={placeholder}
+            onFocus={(e) => {
+              if (!readOnly && (type === 'number' || tabular) && isDefaultZero(value)) {
+                restoreZeroRef.current = value;
+                onChange('');
+              } else if (!readOnly && (type === 'number' || tabular)) {
+                restoreZeroRef.current = null;
+                try {
+                  e.currentTarget.select();
+                } catch {
+                  // Ignore if input type does not support select()
+                }
+              }
+            }}
+            onBlur={(e) => {
+              if (!readOnly && (type === 'number' || tabular) && e.currentTarget.value.trim() === '' && restoreZeroRef.current !== null) {
+                const prev = restoreZeroRef.current;
+                restoreZeroRef.current = null;
+                onChange(prev);
+              }
+            }}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
             className={`${baseInput} flex-1 min-w-0`}
@@ -365,6 +414,11 @@ export const FormField: React.FC<FormFieldProps> = ({
         )}
         {actionSlot && <div className="shrink-0">{actionSlot}</div>}
       </div>
+      {error && (
+        <p className="text-[9px] font-medium text-rose-600 leading-tight truncate" title={error}>
+          {error}
+        </p>
+      )}
     </div>
   );
 };

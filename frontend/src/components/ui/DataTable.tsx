@@ -1,3 +1,5 @@
+import React, { useRef } from 'react';
+
 export interface TableColumn<T> {
   key: keyof T;
   header: string;
@@ -43,6 +45,8 @@ export function DataTable<T extends { id: string }>({
   onCellKeyDown,
   onDeleteRow,
 }: DataTableProps<T>) {
+  const restoreZeroMapRef = useRef<Map<string, string>>(new Map());
+  const isDefaultZero = (v: string) => /^0+(?:\.0+)?$/.test(v.trim());
   return (
     <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
       <table className="w-full table-fixed border-collapse text-left">
@@ -149,6 +153,25 @@ export function DataTable<T extends { id: string }>({
                           title={raw || col.placeholder || col.header}
                           aria-label={`${col.header} row ${row.id}`}
                           placeholder={col.placeholder ?? '—'}
+                          onFocus={(e) => {
+                            if (col.tabular && isDefaultZero(raw)) {
+                              restoreZeroMapRef.current.set(`cell-${row.id}-${String(col.key)}`, raw);
+                              onCellChange(row.id, col.key, '');
+                            } else if (col.tabular) {
+                              restoreZeroMapRef.current.delete(`cell-${row.id}-${String(col.key)}`);
+                              e.currentTarget.select();
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const cellKey = `cell-${row.id}-${String(col.key)}`;
+                            const prev = restoreZeroMapRef.current.get(cellKey);
+                            if (col.tabular && e.currentTarget.value.trim() === '' && prev !== undefined) {
+                              restoreZeroMapRef.current.delete(cellKey);
+                              onCellChange(row.id, col.key, prev);
+                            } else {
+                              restoreZeroMapRef.current.delete(cellKey);
+                            }
+                          }}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onKeyDown={(e) => onCellKeyDown?.(row.id, col.key, e)}
                           className={`w-full min-w-0 h-[26px] py-0 rounded border border-slate-200 bg-white px-1.5 text-[10.5px] leading-normal text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 ${alignClass} ${
