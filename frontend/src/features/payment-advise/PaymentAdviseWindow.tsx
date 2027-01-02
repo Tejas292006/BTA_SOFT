@@ -310,7 +310,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     () =>
       parties.map((p) => ({
         value: p.id,
-        label: p.city ? `${p.name} (${p.city})` : p.name,
+        label: p.name,
       })),
     [parties],
   );
@@ -319,7 +319,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     () =>
       suppliers.map((s) => ({
         value: s.id,
-        label: s.city ? `${s.name} (${s.city})` : s.name,
+        label: s.name,
       })),
     [suppliers],
   );

@@ -476,7 +476,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     () =>
       parties.map((p) => ({
         value: p.id,
-        label: p.city ? `${p.name} (${p.city})` : p.name,
+        label: p.name,
       })),
     [parties],
   );
@@ -485,7 +485,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     () =>
       suppliers.map((s) => ({
         value: s.id,
-        label: s.city ? `${s.name} (${s.city})` : s.name,
+        label: s.name,
       })),
     [suppliers],
   );

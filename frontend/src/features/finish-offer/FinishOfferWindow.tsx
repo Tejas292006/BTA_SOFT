@@ -331,7 +331,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     () =>
       parties.map((p) => ({
         value: p.id,
-        label: p.city ? `${p.name} (${p.city})` : p.name,
+        label: p.name,
       })),
     [parties],
   );
@@ -340,7 +340,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
     () =>
       suppliers.map((s) => ({
         value: s.id,
-        label: s.city ? `${s.name} (${s.city})` : s.name,
+        label: s.name,
       })),
     [suppliers],
   );
