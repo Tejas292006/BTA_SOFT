@@ -545,6 +545,20 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
   const updateField = (key: keyof typeof form) => (value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === 'netAmount') {
+      const netNum = parseFloat(value) || 0;
+      setRows((prev) => {
+        const linkedRows = prev.filter((r) => Boolean(r.invoiceId || r.billNo.trim()));
+        if (linkedRows.length !== 1 || netNum <= 0) return prev;
+        const target = linkedRows[0];
+        const baseDue = parseFloat(target.baseDue);
+        const capped = Number.isFinite(baseDue) && baseDue > 0 ? Math.min(netNum, baseDue) : netNum;
+        const updated = prev.map((r) =>
+          r.id === target.id ? { ...r, adjAmount: capped.toFixed(2) } : r,
+        );
+        return recomputeRunningBillBalances(updated);
+      });
+    }
   };
 
   const handlePartyOrSupplierSelect = (partyId: string, supplierId: string) => {
@@ -615,11 +629,18 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       return recomputeRunningBillBalances(updated);
     });
 
+    const netNum = parseFloat(form.netAmount) || 0;
+    const cappedMsg =
+      netNum > bill.dueAmount + 0.009
+        ? ` — capped at bill balance ₹${bill.dueAmount.toFixed(2)}`
+        : '';
     setErrorMessage(null);
     window.setTimeout(() => {
       document.getElementById(`cell-${targetRowId}-adjAmount`)?.focus();
     }, 30);
-    onStatusToast(`Selected Bill ${billDisplay} (Balance ₹${bill.dueAmount.toFixed(2)}).`);
+    onStatusToast(
+      `Selected Bill ${billDisplay} (Balance ₹${bill.dueAmount.toFixed(2)})${cappedMsg}.`,
+    );
   };
 
   const handleCellChange = (rowId: string, key: keyof PaymentAdjustmentRow, value: string) => {
