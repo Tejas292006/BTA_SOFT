@@ -143,7 +143,9 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       .toLowerCase()
       .includes(normalizedSearch);
   };
-  const visiblePending = pendingItems.filter(matchesSearch);
+  const visiblePending = pendingItems
+    .filter((item) => !item.isCompleted && !item.isCleared && item.remainingQty > 0.009)
+    .filter(matchesSearch);
 
   useEffect(() => {
     if (!onCloseModal) return;

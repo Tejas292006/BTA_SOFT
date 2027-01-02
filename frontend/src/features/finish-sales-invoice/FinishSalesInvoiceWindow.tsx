@@ -1997,7 +1997,10 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                 onCloseModal={() => {
                   setIsPendingOffersModalOpen(false);
                   window.setTimeout(() => {
-                    const targetRow = items.find((r) => r.offerItemId) ?? items[0];
+                    const targetRow =
+                      items.find((r) => r.id === selectedItemId) ??
+                      items[items.length - 1] ??
+                      items[0];
                     if (targetRow) {
                       document.getElementById(`cell-${targetRow.id}-caseNo`)?.focus();
                     }
