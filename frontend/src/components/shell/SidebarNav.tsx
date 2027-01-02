@@ -25,7 +25,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onOpenPalette,
   onStatusToast,
 }) => {
-  const quickMasters = MASTER_NAV_ITEMS;
+  const quickMasters = [
+    ...PRIMARY_NAV_ITEMS.filter((i) => i.id === 'masters'),
+    ...MASTER_NAV_ITEMS,
+  ];
+  const workspaceItems = PRIMARY_NAV_ITEMS.filter((i) => i.id !== 'masters');
   const quickReports = COMMAND_PALETTE_ITEMS.filter((i) => i.category === 'Reports & Utilities').slice(0, 3);
 
   return (
@@ -77,7 +81,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             </div>
           )}
           <div className="space-y-1">
-            {PRIMARY_NAV_ITEMS.map((item) => {
+            {workspaceItems.map((item) => {
               const isActive = item.targetScreen === activeScreen;
               return (
                 <button
@@ -126,28 +130,37 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 Masters
               </div>
               <div className="space-y-0.5">
-                {quickMasters.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() =>
-                      item.targetScreen
-                        ? onNavigate(item.targetScreen, item.masterTab)
-                        : onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
-                    }
-                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:bg-slate-800/70 hover:text-slate-100 transition-colors"
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
-                        {item.icon}
+                {quickMasters.map((item) => {
+                  const isActive = item.targetScreen === activeScreen && item.targetScreen !== 'masters';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        item.targetScreen
+                          ? onNavigate(item.targetScreen, item.masterTab)
+                          : onStatusToast(`Opened ${item.label} preview (${item.shortcut ?? 'Menu'}).`)
+                      }
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                        isActive
+                          ? 'bg-brand-700 text-white font-medium shadow-sm'
+                          : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <span className="material-symbols-rounded text-[16px]" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.label}</span>
                       </span>
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.shortcut && (
-                      <span className="font-mono text-[10px] text-slate-500">{item.shortcut}</span>
-                    )}
-                  </button>
-                ))}
+                      {item.shortcut && (
+                        <span className={`font-mono text-[10px] ${isActive ? 'text-white/80' : 'text-slate-500'}`}>
+                          {item.shortcut}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

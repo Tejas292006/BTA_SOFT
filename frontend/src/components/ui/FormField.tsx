@@ -85,27 +85,58 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [searchQuery, setSearchQuery] = useState('');
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen) {
+      setSearchQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 0);
     const handleOutside = (ev: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(ev.target as Node)) {
         setMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('mousedown', handleOutside);
+    };
   }, [menuOpen]);
 
-  const metaItems: SelectOptionItem[] = normalizedOptions
+  const rawMetaItems: SelectOptionItem[] = normalizedOptions
     ? emptyOptionLabel !== undefined
       ? [{ value: '', label: emptyOptionLabel }, ...normalizedOptions]
       : normalizedOptions
     : [];
 
-  const handleMetaKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  const q = searchQuery.trim().toLowerCase();
+  const metaItems: SelectOptionItem[] = q
+    ? rawMetaItems.filter(
+        (opt) =>
+          opt.value !== '' &&
+          (opt.label.toLowerCase().includes(q) || (opt.meta ?? '').toLowerCase().includes(q)),
+      )
+    : rawMetaItems;
+
+  const selectAndClose = (val: string) => {
+    onChange(val);
+    setMenuOpen(false);
+    setSearchQuery('');
+    window.setTimeout(() => {
+      triggerRef.current?.focus();
+    }, 0);
+  };
+
+  const handleMetaKeyDown = (e: React.KeyboardEvent<HTMLButtonElement | HTMLInputElement>) => {
     if (onKeyDown && (e.key === 'F2' || e.code === 'F2')) {
+      setMenuOpen(false);
       onKeyDown(e as unknown as React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>);
       return;
     }
@@ -114,6 +145,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         e.preventDefault();
         e.stopPropagation();
         setMenuOpen(false);
+        triggerRef.current?.focus();
       }
       return;
     }
@@ -135,14 +167,18 @@ export const FormField: React.FC<FormFieldProps> = ({
       }
       return;
     }
-    if (e.key === 'Enter' && menuOpen && activeIdx >= 0 && metaItems[activeIdx]) {
+    if (e.key === 'Enter' && menuOpen) {
       e.preventDefault();
       e.stopPropagation();
-      onChange(metaItems[activeIdx].value);
-      setMenuOpen(false);
+      const targetItem =
+        (activeIdx >= 0 && metaItems[activeIdx]) ||
+        metaItems[0];
+      if (targetItem) {
+        selectAndClose(targetItem.value);
+      }
       return;
     }
-    if (e.key === ' ') {
+    if (e.key === ' ' && e.currentTarget.tagName === 'BUTTON') {
       e.preventDefault();
       setMenuOpen((o) => !o);
     }
@@ -195,6 +231,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         {normalizedOptions && hasMetaOptions ? (
           <div className="relative flex-1 min-w-0">
             <button
+              ref={triggerRef}
               id={id}
               type="button"
               disabled={readOnly}
@@ -202,15 +239,16 @@ export const FormField: React.FC<FormFieldProps> = ({
               data-form-select="true"
               data-enter-jump={enterJumpToId}
               style={FORM_SELECT_CHEVRON_STYLE}
-              onFocus={() => {
-                if (readOnly) return;
-                setMenuOpen(true);
-                const idx = metaItems.findIndex((o) => o.value === value);
-                setActiveIdx(idx >= 0 ? idx : 0);
-              }}
               onClick={() => {
                 if (readOnly) return;
-                setMenuOpen((o) => !o);
+                setMenuOpen((o) => {
+                  const next = !o;
+                  if (next) {
+                    const idx = rawMetaItems.findIndex((it) => it.value === value);
+                    setActiveIdx(idx >= 0 ? idx : 0);
+                  }
+                  return next;
+                });
               }}
               onKeyDown={handleMetaKeyDown}
               className={`${baseInput} appearance-none text-left truncate pl-2 pr-5 py-0 flex items-center`}
@@ -222,40 +260,62 @@ export const FormField: React.FC<FormFieldProps> = ({
             {menuOpen && !readOnly && (
               <div
                 role="listbox"
-                className="absolute left-0 top-full z-50 mt-0.5 max-h-56 min-w-full w-max max-w-[420px] overflow-y-auto rounded-md border border-slate-200 bg-white shadow-elevated py-0.5"
+                className="absolute left-0 top-full z-50 mt-0.5 min-w-full w-max max-w-[420px] rounded-md border border-slate-200 bg-white shadow-elevated overflow-hidden"
               >
-                {metaItems.map((opt, idx) => {
-                  const isSelected = opt.value === value;
-                  const isActive = idx === activeIdx;
-                  return (
-                    <button
-                      key={`${opt.value}-${idx}`}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onMouseEnter={() => setActiveIdx(idx)}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        onChange(opt.value);
-                        setMenuOpen(false);
-                      }}
-                      className={`w-full px-2 py-1 text-left text-[11px] flex items-center justify-between gap-2 transition-colors ${
-                        isSelected
-                          ? 'bg-brand-50 text-brand-800 font-semibold'
-                          : isActive
-                          ? 'bg-slate-100 text-slate-900'
-                          : 'text-slate-800 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="truncate">{opt.label}</span>
-                      {opt.meta && (
-                        <span className="shrink-0 rounded bg-slate-100 border border-slate-200/80 px-1.5 py-0 text-[9.5px] font-medium text-slate-600 uppercase">
-                          {opt.meta}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                <div className="p-1 border-b border-slate-100 bg-slate-50">
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setActiveIdx(0);
+                    }}
+                    onKeyDown={handleMetaKeyDown}
+                    placeholder="Search name or city..."
+                    aria-label={`Search ${label}`}
+                    className="w-full h-6 rounded border border-slate-200 bg-white px-2 text-[11px] text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+                  />
+                </div>
+                <div className="max-h-52 overflow-y-auto py-0.5">
+                  {metaItems.length === 0 ? (
+                    <div className="px-2 py-2 text-[11px] text-slate-400 text-center">
+                      No matching results
+                    </div>
+                  ) : (
+                    metaItems.map((opt, idx) => {
+                      const isSelected = opt.value === value;
+                      const isActive = idx === activeIdx;
+                      return (
+                        <button
+                          key={`${opt.value}-${idx}`}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onMouseEnter={() => setActiveIdx(idx)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            selectAndClose(opt.value);
+                          }}
+                          className={`w-full px-2 py-1 text-left text-[11px] flex items-center justify-between gap-2 transition-colors ${
+                            isSelected
+                              ? 'bg-brand-50 text-brand-800 font-semibold'
+                              : isActive
+                              ? 'bg-slate-100 text-slate-900'
+                              : 'text-slate-800 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span className="truncate">{opt.label}</span>
+                          {opt.meta && (
+                            <span className="shrink-0 rounded bg-slate-100 border border-slate-200/80 px-1.5 py-0 text-[9.5px] font-medium text-slate-600 uppercase">
+                              {opt.meta}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
