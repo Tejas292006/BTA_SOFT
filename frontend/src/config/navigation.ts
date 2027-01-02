@@ -11,6 +11,7 @@ export type ScreenId =
   | 'transport-master'
   | 'city-master'
   | 'state-master'
+  | 'bank-master'
   | 'masters'
   | 'payment-advise'
   | 'goods-return-advise';
@@ -27,6 +28,7 @@ export type MasterTabId =
   | 'transport'
   | 'broker'
   | 'payment-mode'
+  | 'bank'
   | 'sample-type'
   | 'sundry'
   | 'narration';
@@ -46,6 +48,7 @@ export type F2FieldKind =
   | 'cut'
   | 'unit'
   | 'paymentMode'
+  | 'bank'
   | 'sampleType'
   | 'sundry'
   | 'narration';
@@ -149,6 +152,12 @@ export const SCREEN_META: Record<
     icon: 'map',
     badge: 'State',
   },
+  'bank-master': {
+    title: 'Bank Master',
+    subtitle: 'Manage bank names & branches linked to Payment Advise',
+    icon: 'account_balance',
+    badge: 'Bank',
+  },
   'payment-advise': {
     title: 'Payment Advise',
     subtitle: 'Reconcile party bills, sundry deductions & payment modes',
@@ -232,6 +241,7 @@ export const MASTER_NAV_ITEMS: NavEntryItem[] = [
   { id: 'state-master', label: 'State Master', icon: 'map', category: 'Masters', targetScreen: 'state-master' },
   { id: 'unit-master', label: 'Unit Master (cm, m, mtr)', icon: 'straighten', category: 'Masters', targetScreen: 'masters', masterTab: 'unit' },
   { id: 'payment-mode-master', label: 'Payment Mode Master', icon: 'credit_card', category: 'Masters', targetScreen: 'masters', masterTab: 'payment-mode' },
+  { id: 'bank-master', label: 'Bank Master', icon: 'account_balance', category: 'Masters', targetScreen: 'bank-master' },
   { id: 'sample-type-master', label: 'Sample Type Master', icon: 'style', category: 'Masters', targetScreen: 'masters', masterTab: 'sample-type' },
   { id: 'sundry-master', label: 'Sundry Charge Master', icon: 'tune', category: 'Masters', targetScreen: 'masters', masterTab: 'sundry' },
   { id: 'narration-master', label: 'Terms & Narration Master', icon: 'notes', category: 'Masters', targetScreen: 'masters', masterTab: 'narration' },

@@ -244,6 +244,91 @@ async function ensureCategoryExists(companyId: string, categoryName: string | nu
 }
 
 // ---------------------------------------------------------------------------
+// BANKS
+// ---------------------------------------------------------------------------
+
+mastersRouter.get('/banks', async (_req, res, next) => {
+  try {
+    const snapshot = await getWorkspaceSnapshot();
+    res.json({ items: snapshot.banks });
+  } catch (err) {
+    next(err);
+  }
+});
+
+mastersRouter.post('/banks', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Bank Name is required.' });
+      return;
+    }
+
+    const created = await prisma.bankMaster.create({
+      data: {
+        companyId: ctx.companyId,
+        name,
+        branch: cleanOptionalString(body.branch)?.toUpperCase() ?? null,
+      },
+    });
+    invalidateWorkspaceCache();
+    res.status(201).json({ item: created });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Bank');
+  }
+});
+
+mastersRouter.put('/banks/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim().toUpperCase() : '';
+    if (!name) {
+      res.status(400).json({ error: 'Bank Name is required.' });
+      return;
+    }
+
+    const existing = await prisma.bankMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Bank not found.' });
+      return;
+    }
+
+    const updated = await prisma.bankMaster.update({
+      where: { id },
+      data: {
+        name,
+        branch: cleanOptionalString(body.branch)?.toUpperCase() ?? null,
+      },
+    });
+    invalidateWorkspaceCache();
+    res.json({ item: updated });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Bank');
+  }
+});
+
+mastersRouter.delete('/banks/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const id = paramStr(req.params.id);
+    const existing = await prisma.bankMaster.findFirst({ where: { id, companyId: ctx.companyId } });
+    if (!existing) {
+      res.status(404).json({ error: 'Bank not found.' });
+      return;
+    }
+    await prisma.bankMaster.delete({ where: { id } });
+    invalidateWorkspaceCache();
+    res.json({ deleted: true });
+  } catch (err) {
+    handlePrismaError(err, res, next, 'Bank');
+  }
+});
+
+// ---------------------------------------------------------------------------
 // CATEGORIES (Group Name / Category Master)
 // ---------------------------------------------------------------------------
 

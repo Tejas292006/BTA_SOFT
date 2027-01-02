@@ -49,7 +49,17 @@ export function useKeyboardShortcuts({
         const active = document.activeElement as HTMLElement | null;
         let currentIdx = -1;
         if (active) {
-          currentIdx = sections.findIndex((sec) => sec === active || sec.contains(active));
+          const exactIdx = sections.indexOf(active);
+          if (exactIdx !== -1) {
+            currentIdx = exactIdx;
+          } else {
+            for (let i = sections.length - 1; i >= 0; i -= 1) {
+              if (sections[i].contains(active)) {
+                currentIdx = i;
+                break;
+              }
+            }
+          }
         }
         const nextSection = sections[(currentIdx + 1) % sections.length];
         const targetEl =

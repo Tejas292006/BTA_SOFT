@@ -6,6 +6,7 @@ import { FinishSalesInvoiceWindow } from './features/finish-sales-invoice/Finish
 import { GoodsReturnAdviseWindow } from './features/goods-return-advise/GoodsReturnAdviseWindow';
 import { DashboardWorkspace } from './features/home/DashboardWorkspace';
 import { AgentMasterWindow } from './features/masters/AgentMasterWindow';
+import { BankMasterWindow } from './features/masters/BankMasterWindow';
 import { CategoryMasterWindow } from './features/masters/CategoryMasterWindow';
 import { CityMasterWindow } from './features/masters/CityMasterWindow';
 import { CutMasterWindow } from './features/masters/CutMasterWindow';
@@ -58,6 +59,8 @@ function resolveF2Target(fieldKind: F2FieldKind): {
       return { screen: 'city-master' };
     case 'state':
       return { screen: 'state-master' };
+    case 'bank':
+      return { screen: 'bank-master' };
     case 'unit':
       return { screen: 'masters', masterTab: 'unit' };
     case 'paymentMode':
@@ -103,6 +106,7 @@ export const App: React.FC = () => {
         'cut-master': 'cut-name',
         'transport-master': 'tr-name',
         'city-master': 'city-name',
+        'bank-master': 'bank-name',
       };
       const targetId = firstFieldByScreen[screen];
       if (targetId) {
@@ -240,6 +244,14 @@ export const App: React.FC = () => {
       case 'state-master':
         return (
           <StateMasterWindow
+            onClose={options.onClose}
+            onStatusToast={handleStatusToast}
+            onRecordSaved={options.onRecordSaved}
+          />
+        );
+      case 'bank-master':
+        return (
+          <BankMasterWindow
             onClose={options.onClose}
             onStatusToast={handleStatusToast}
             onRecordSaved={options.onRecordSaved}

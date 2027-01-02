@@ -53,6 +53,12 @@ export interface MasterPaymentModeDto {
   description: string | null;
 }
 
+export interface MasterBankDto {
+  id: string;
+  name: string;
+  branch: string | null;
+}
+
 export interface MasterSampleTypeDto {
   id: string;
   name: string;
@@ -235,6 +241,7 @@ export interface WorkspaceSnapshot {
   mills: MasterMillDto[];
   units: MasterUnitDto[];
   paymentModes: MasterPaymentModeDto[];
+  banks: MasterBankDto[];
   sampleTypes: MasterSampleTypeDto[];
   sundryMasters: MasterSundryDto[];
   narrations: MasterNarrationDto[];
@@ -591,7 +598,7 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       }),
     ]);
 
-    const [states, categories, cuts] = await Promise.all([
+    const [states, categories, cuts, banks] = await Promise.all([
       prisma.stateMaster.findMany({
         where: { companyId: ctx.companyId, isActive: true },
         orderBy: { name: 'asc' },
@@ -622,6 +629,15 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
           unit: true,
           cutType: true,
           orderNo: true,
+        },
+      }),
+      prisma.bankMaster.findMany({
+        where: { companyId: ctx.companyId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          branch: true,
         },
       }),
     ]);
@@ -701,6 +717,7 @@ export async function getWorkspaceSnapshot(): Promise<WorkspaceSnapshot> {
       mills,
       units,
       paymentModes,
+      banks,
       sampleTypes,
       sundryMasters,
       narrations,

@@ -12,6 +12,7 @@ import {
   WorkspaceContextData,
 } from '../../lib/workspaceStore';
 import { AgentMasterWindow } from './AgentMasterWindow';
+import { BankMasterWindow } from './BankMasterWindow';
 import { CategoryMasterWindow } from './CategoryMasterWindow';
 import { CityMasterWindow } from './CityMasterWindow';
 import { CutMasterWindow } from './CutMasterWindow';
@@ -50,6 +51,7 @@ const MASTER_TABS: TabMeta[] = [
   { id: 'state', label: 'State', icon: 'map', endpoint: '/api/masters/states', description: 'States, countries & GST state codes' },
   { id: 'unit', label: 'Units', icon: 'straighten', endpoint: '/api/masters/units', description: 'Units like CM, M, MTR, PCS, KGS for Items, Offers & Invoices' },
   { id: 'payment-mode', label: 'Payment Mode', icon: 'credit_card', endpoint: '/api/masters/payment-modes', description: 'Modes like CREDIT, CASH, NEFT/RTGS, UPI for Invoices' },
+  { id: 'bank', label: 'Bank', icon: 'account_balance', endpoint: '/api/masters/banks', description: 'Banks & branches linked to Payment Advise' },
   { id: 'sample-type', label: 'Sample Type', icon: 'style', endpoint: '/api/masters/sample-types', description: 'Sample types used in Finish Sales Invoice' },
   { id: 'sundry', label: 'Sundry', icon: 'tune', endpoint: '/api/masters/sundries', description: 'Sundry charges & discounts for Finish Sales Invoice' },
   { id: 'narration', label: 'Terms & Narration', icon: 'notes', endpoint: '/api/masters/narrations', description: 'Standard Terms & Conditions for Finish Offer' },
@@ -130,6 +132,7 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
       case 'transport': return ctx.transports.length;
       case 'broker': return ctx.brokers.length;
       case 'payment-mode': return ctx.paymentModes.length;
+      case 'bank': return ctx.banks.length;
       case 'sample-type': return ctx.sampleTypes.length;
       case 'sundry': return ctx.sundryMasters.length;
       case 'narration': return ctx.narrations.length;
@@ -466,6 +469,16 @@ export const MastersWorkspace: React.FC<MastersWorkspaceProps> = ({
         {renderTabBar()}
         <div className="flex-1 min-h-0">
           <StateMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
+        </div>
+      </div>
+    );
+  }
+  if (activeTab === 'bank') {
+    return (
+      <div className="h-full flex flex-col gap-2 min-h-0">
+        {renderTabBar()}
+        <div className="flex-1 min-h-0">
+          <BankMasterWindow onClose={onClose} onStatusToast={onStatusToast} onRecordSaved={onRecordSaved} />
         </div>
       </div>
     );

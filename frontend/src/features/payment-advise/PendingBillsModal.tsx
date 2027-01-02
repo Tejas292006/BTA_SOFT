@@ -7,6 +7,7 @@ interface PendingBillsModalProps {
   loading: boolean;
   partySelected: boolean;
   supplierSelected: boolean;
+  allowZeroBalance?: boolean;
   onClose: () => void;
   onSelectBill: (bill: OrderBillDto) => void;
 }
@@ -33,6 +34,7 @@ export const PendingBillsModal: React.FC<PendingBillsModalProps> = ({
   loading,
   partySelected,
   supplierSelected,
+  allowZeroBalance = false,
   onClose,
   onSelectBill,
 }) => {
@@ -54,7 +56,9 @@ export const PendingBillsModal: React.FC<PendingBillsModalProps> = ({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = bills.filter((b) => b.dueAmount > 0.009 || b.netAmount > 0);
+    const list = allowZeroBalance
+      ? bills.filter((b) => b.dueAmount > 0.009 || b.netAmount > 0)
+      : bills.filter((b) => b.dueAmount > 0.009);
     if (!q) return list;
     return list.filter(
       (b) =>
@@ -63,7 +67,7 @@ export const PendingBillsModal: React.FC<PendingBillsModalProps> = ({
         formatDisplayDate(b.billDate).includes(q) ||
         (b.suppBillNo ?? '').toLowerCase().includes(q),
     );
-  }, [bills, search]);
+  }, [bills, search, allowZeroBalance]);
 
   const totalBalance = useMemo(
     () => filtered.reduce((sum, b) => sum + b.dueAmount, 0),

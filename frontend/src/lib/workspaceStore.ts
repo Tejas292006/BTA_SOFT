@@ -45,6 +45,12 @@ export interface PaymentModeOption {
   description: string | null;
 }
 
+export interface BankOption {
+  id: string;
+  name: string;
+  branch: string | null;
+}
+
 export interface SampleTypeOption {
   id: string;
   name: string;
@@ -236,6 +242,7 @@ export interface WorkspaceContextData {
   mills: MillOption[];
   units: UnitOption[];
   paymentModes: PaymentModeOption[];
+  banks: BankOption[];
   sampleTypes: SampleTypeOption[];
   sundryMasters: SundryMasterOption[];
   narrations: NarrationOption[];
@@ -328,6 +335,7 @@ export async function fetchWorkspaceContext(forceRefresh = false): Promise<Works
       mills: data.mills ?? [],
       units: data.units ?? [],
       paymentModes: data.paymentModes ?? [],
+      banks: data.banks ?? [],
       sampleTypes: data.sampleTypes ?? [],
       sundryMasters: data.sundryMasters ?? [],
       narrations: data.narrations ?? [],

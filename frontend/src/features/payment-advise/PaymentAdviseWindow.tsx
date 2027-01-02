@@ -8,6 +8,7 @@ import { WorkspaceActionBar, WorkspaceActionId } from '../../components/ui/Works
 import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
+  BankOption,
   fetchWorkspaceContext,
   getCachedWorkspaceContext,
   getLocalTodayIso,
@@ -275,6 +276,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
   const [parties, setParties] = useState<PartyOption[]>(() => initialCache?.parties ?? []);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>(() => initialCache?.suppliers ?? []);
+  const [banks, setBanks] = useState<BankOption[]>(() => initialCache?.banks ?? []);
   const [, setPaymentModesMaster] = useState<PaymentModeOption[]>(
     () => initialCache?.paymentModes ?? [],
   );
@@ -322,6 +324,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       handlePartyOrSupplierSelect(form.partyId, id);
     } else if (kind === 'paymentMode') {
       setForm((prev) => ({ ...prev, paymentMode: name }));
+    } else if (kind === 'bank') {
+      setForm((prev) => ({ ...prev, bankBranch: name }));
     }
     onStatusToast(`Saved ${kind} in Master and resumed Payment Advise.`);
   };
@@ -336,6 +340,22 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           returnFocusId: e.currentTarget.id || undefined,
           onSelectCreated: (rec) => applyF2Selection(kind, rec),
         });
+        return;
+      }
+      if (e.key === 'Enter' && e.currentTarget.tagName === 'SELECT') {
+        const sel = e.currentTarget as HTMLSelectElement;
+        if (sel.dataset.enterOpened !== 'true') {
+          try {
+            (sel as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
+            sel.dataset.enterOpened = 'true';
+            e.preventDefault();
+            e.stopPropagation();
+          } catch {
+            // Browser blocked programmatic showPicker
+          }
+        } else {
+          delete sel.dataset.enterOpened;
+        }
       }
     };
 
@@ -371,6 +391,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         const data = await fetchWorkspaceContext(forceRefresh);
         setParties(data.parties);
         setSuppliers(data.suppliers);
+        setBanks(data.banks);
         setPaymentModesMaster(data.paymentModes);
 
         if (resetForm) {
@@ -396,6 +417,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       subscribeWorkspaceContext((data) => {
         setParties(data.parties);
         setSuppliers(data.suppliers);
+        setBanks(data.banks);
         setPaymentModesMaster(data.paymentModes);
       }),
     [],
@@ -472,6 +494,19 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     [],
   );
 
+  const bankSelectOptions = useMemo<SelectOptionItem[]>(() => {
+    const list: SelectOptionItem[] = banks.map((b) => ({
+      value: b.name,
+      label: b.name,
+      meta: b.branch || undefined,
+    }));
+    const current = form.bankBranch.trim();
+    if (current && !list.some((opt) => opt.value.toUpperCase() === current.toUpperCase())) {
+      list.unshift({ value: current, label: current });
+    }
+    return list;
+  }, [banks, form.bankBranch]);
+
   const sundries = useMemo(() => computeSundryTotals(rows), [rows]);
 
   const totalAdj = useMemo(
@@ -521,14 +556,49 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
     }
   };
 
+  const getRowAvailableBillBalance = (
+    allRows: PaymentAdjustmentRow[],
+    targetRowId: string,
+    billKey: string,
+    baseDue: number,
+  ): number => {
+    const usedByOtherRows = allRows.reduce((sum, r) => {
+      if (r.id === targetRowId) return sum;
+      const k = r.invoiceId || r.billNo.trim().toUpperCase();
+      return k === billKey ? sum + (parseFloat(r.adjAmount) || 0) : sum;
+    }, 0);
+    return Math.max(0, Number((baseDue - usedByOtherRows).toFixed(2)));
+  };
+
+  const getDefaultAdjForBill = (
+    allRows: PaymentAdjustmentRow[],
+    targetRowId: string,
+    billKey: string,
+    baseDue: number,
+  ): string => {
+    const availDue = getRowAvailableBillBalance(allRows, targetRowId, billKey, baseDue);
+    const netNum = parseFloat(form.netAmount) || 0;
+    if (netNum <= 0) {
+      return availDue.toFixed(2);
+    }
+    const otherRowsAdj = allRows.reduce((sum, r) => {
+      if (r.id === targetRowId) return sum;
+      return sum + (parseFloat(r.adjAmount) || 0);
+    }, 0);
+    const remainingNet = Math.max(0, Number((netNum - otherRowsAdj).toFixed(2)));
+    return Math.min(remainingNet, availDue).toFixed(2);
+  };
+
   const handleBillSelected = (bill: OrderBillDto) => {
     if (!billPickerRowId) return;
     const targetRowId = billPickerRowId;
     const billDisplay = bill.suppBillNo || String(bill.entryNo);
+    const billKey = bill.invoiceId || billDisplay.toUpperCase();
     const offerLabel =
       bill.offerNo || (bill.linkedOfferNos.length > 0 ? bill.linkedOfferNos[0] : '');
 
     setRows((prev) => {
+      const defaultAdj = getDefaultAdjForBill(prev, targetRowId, billKey, bill.dueAmount);
       const updated = prev.map((row) => {
         if (row.id !== targetRowId) return row;
         return {
@@ -539,11 +609,13 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
           billNo: billDisplay,
           billDate: formatDisplayDate(bill.billDate),
           baseDue: bill.dueAmount.toFixed(2),
+          adjAmount: defaultAdj,
         };
       });
       return recomputeRunningBillBalances(updated);
     });
 
+    setErrorMessage(null);
     window.setTimeout(() => {
       document.getElementById(`cell-${targetRowId}-adjAmount`)?.focus();
     }, 30);
@@ -552,6 +624,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
   const handleCellChange = (rowId: string, key: keyof PaymentAdjustmentRow, value: string) => {
     setRows((prev) => {
+      let validationError: string | null = null;
       const updated = prev.map((row) => {
         if (row.id !== rowId) return row;
         const nextRow = { ...row, [key]: value };
@@ -562,16 +635,32 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               String(b.entryNo) === value.trim(),
           );
           if (matched) {
+            const billKey = matched.invoiceId || (matched.suppBillNo || String(matched.entryNo)).toUpperCase();
             nextRow.invoiceId = matched.invoiceId;
             nextRow.offerId = matched.offerId ?? undefined;
             nextRow.offerNo =
               matched.offerNo || (matched.linkedOfferNos.length > 0 ? matched.linkedOfferNos[0] : '');
             nextRow.billDate = formatDisplayDate(matched.billDate);
             nextRow.baseDue = matched.dueAmount.toFixed(2);
+            nextRow.adjAmount = getDefaultAdjForBill(prev, rowId, billKey, matched.dueAmount);
+          }
+        }
+        if (key === 'adjAmount') {
+          const billKey = nextRow.invoiceId || nextRow.billNo.trim().toUpperCase();
+          const baseNum = parseFloat(nextRow.baseDue);
+          const adjNum = parseFloat(value) || 0;
+          if (billKey && Number.isFinite(baseNum) && baseNum > 0) {
+            const availDue = getRowAvailableBillBalance(prev, rowId, billKey, baseNum);
+            if (adjNum > availDue + 0.009) {
+              validationError = `Adjustment amount (₹${adjNum.toFixed(2)}) for Bill ${nextRow.billNo} must not exceed bill balance (₹${availDue.toFixed(2)}).`;
+            }
           }
         }
         return nextRow;
       });
+      if (key === 'adjAmount') {
+        setErrorMessage(validationError);
+      }
       return recomputeRunningBillBalances(updated);
     });
   };
@@ -660,6 +749,30 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
       setErrorMessage(msg);
       onStatusToast(msg);
       return;
+    }
+
+    // Ensure every adjustment amount does not exceed its remaining bill balance
+    const runningBalanceCheck = new Map<string, number>();
+    for (const r of activeRows) {
+      const key = r.invoiceId || r.billNo.trim().toUpperCase();
+      if (!key) continue;
+      const baseNum = parseFloat(r.baseDue);
+      const adjNum = parseFloat(r.adjAmount) || 0;
+      const startBal = runningBalanceCheck.has(key)
+        ? (runningBalanceCheck.get(key) as number)
+        : Number.isFinite(baseNum)
+        ? baseNum
+        : null;
+      if (startBal !== null) {
+        if (adjNum > startBal + 0.009) {
+          const msg = `Adjustment amount (₹${adjNum.toFixed(2)}) for Bill ${r.billNo} exceeds remaining bill balance (₹${startBal.toFixed(2)}).`;
+          setErrorMessage(msg);
+          onStatusToast(msg);
+          document.getElementById(`cell-${r.id}-adjAmount`)?.focus();
+          return;
+        }
+        runningBalanceCheck.set(key, Math.max(0, Number((startBal - adjNum).toFixed(2))));
+      }
     }
 
     setIsSaving(true);
@@ -814,11 +927,11 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         </div>
       )}
 
-      {/* 2-Card Header matching Soft Tex layout */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-        <Card className="xl:col-span-6">
+      {/* Merged Single-Card Header (Party, Advise, Instrument & Bank Details) */}
+      <div className="shrink-0" data-f1-section="true">
+        <Card>
           <CardHeader
-            title="Party & Advise Info"
+            title="Party, Advise & Bank Details"
             icon="account_balance_wallet"
             action={
               <div className="flex items-center gap-1.5">
@@ -829,7 +942,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             }
           />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-6 xl:grid-cols-12 gap-1.5">
             <FormField
               id="pa-entry"
               label="Entry No."
@@ -838,7 +951,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               highlight
               readOnly
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-no"
@@ -846,7 +959,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.adviseNo}
               onChange={updateField('adviseNo')}
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-date"
@@ -855,7 +968,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.adviseDate}
               onChange={updateField('adviseDate')}
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-party"
@@ -866,7 +979,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               emptyOptionLabel="Select Party..."
               onKeyDown={openF2OnKey('party')}
               hintTitle="Press F2 to open Party Master"
-              className="sm:col-span-2"
+              className="sm:col-span-3 xl:col-span-3"
             />
             <FormField
               id="pa-supp"
@@ -877,7 +990,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               emptyOptionLabel="Select Supplier..."
               onKeyDown={openF2OnKey('supplier')}
               hintTitle="Press F2 to open Supplier Master"
-              className="sm:col-span-2"
+              className="sm:col-span-3 xl:col-span-3"
             />
             <FormField
               id="pa-mode"
@@ -887,14 +1000,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               optionItems={paymentModeOptions}
               onKeyDown={openF2OnKey('paymentMode')}
               hintTitle="Press F2 to open Payment Mode Master"
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
-          </div>
-        </Card>
-
-        <Card className="xl:col-span-6">
-          <CardHeader title="Instrument & Bank Details" icon="account_balance" />
-          <div className="p-2 grid grid-cols-2 sm:grid-cols-6 gap-1.5">
             <FormField
               id="pa-net"
               label="Net Amount *"
@@ -903,7 +1010,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               placeholder="0.00"
               highlight
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-chq-no"
@@ -911,7 +1018,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.chqNo}
               onChange={updateField('chqNo')}
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-chq-date"
@@ -920,21 +1027,25 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               value={form.chqDate}
               onChange={updateField('chqDate')}
               tabular
-              className="sm:col-span-2"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-bank"
-              label="Bank / Branch"
+              label="Bank / Branch (F2)"
               value={form.bankBranch}
               onChange={updateField('bankBranch')}
-              className="sm:col-span-3"
+              optionItems={bankSelectOptions}
+              emptyOptionLabel="Select Bank..."
+              onKeyDown={openF2OnKey('bank')}
+              hintTitle="Press F2 to open Bank Master"
+              className="xl:col-span-2"
             />
             <FormField
               id="pa-remark"
               label="Narr / Remark"
               value={form.narrRemark}
               onChange={updateField('narrRemark')}
-              className="sm:col-span-3"
+              className="xl:col-span-2"
             />
           </div>
         </Card>
@@ -942,10 +1053,11 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
 
       {/* Main Split: Adjustment Grid (9 cols) + Total Of Add And Less Sundry (3 cols) */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-        <Card className="xl:col-span-9 flex flex-col min-h-0 overflow-hidden">
+        <div className="xl:col-span-9 flex flex-col min-h-0 overflow-hidden" data-f1-section="true">
+          <Card className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <CardHeader
             title="Payment Adjustment Grid"
-            subtitle="Press Enter or F2 in Bill No. (or click Select Bill) to pick from Pending/Outstanding Bills"
+            subtitle="Press Enter or F2 in Bill No. to pick bill · Enter on Remark adds a new row"
             icon="receipt"
             action={
               <div className="flex items-center gap-2">
@@ -970,11 +1082,41 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
             onSelectRow={setSelectedRowId}
             onCellChange={handleCellChange}
             onCellKeyDown={(rowId, key, e) => {
+              if (key === 'adjustmentType' && e.key === 'Enter' && e.currentTarget.tagName === 'SELECT') {
+                const sel = e.currentTarget as HTMLSelectElement;
+                if (sel.dataset.enterOpened !== 'true') {
+                  try {
+                    (sel as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
+                    sel.dataset.enterOpened = 'true';
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                  } catch {
+                    // Browser blocked programmatic showPicker
+                  }
+                } else {
+                  delete sel.dataset.enterOpened;
+                }
+              }
               if (key === 'billNo' && (e.key === 'F2' || e.key === 'Enter')) {
                 e.preventDefault();
                 e.stopPropagation();
                 setSelectedRowId(rowId);
                 setBillPickerRowId(rowId);
+                return;
+              }
+              if (e.key === 'Enter' && key === 'remark') {
+                const idx = rows.findIndex((r) => r.id === rowId);
+                if (idx === rows.length - 1) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const next = createEmptyRow(rows.length + 1);
+                  setRows((prev) => [...prev, next]);
+                  setSelectedRowId(next.id);
+                  window.setTimeout(() => {
+                    document.getElementById(`cell-${next.id}-adjustmentType`)?.focus();
+                  }, 20);
+                }
               }
             }}
             onDeleteRow={deleteRow}
@@ -1002,6 +1144,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </label>
               <input
                 id="long-narration"
+                data-f1-section="true"
                 type="text"
                 value={form.longNarration}
                 onChange={(e) => updateField('longNarration')(e.target.value)}
@@ -1010,9 +1153,11 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               />
             </div>
           </div>
-        </Card>
+          </Card>
+        </div>
 
-        <Card className="xl:col-span-3 flex flex-col min-h-0 overflow-hidden">
+        <div className="xl:col-span-3 flex flex-col min-h-0 overflow-hidden">
+          <Card className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <CardHeader title="Total Of Add And Less Sundry" icon="calculate" />
           <div className="p-2 flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-x-2 gap-y-1 content-start">
             {SUNDRY_FIELDS.map((field) => (
@@ -1029,7 +1174,8 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
               </div>
             ))}
           </div>
-        </Card>
+          </Card>
+        </div>
       </div>
 
       <WorkspaceActionBar
@@ -1038,7 +1184,7 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
             ? `Editing Payment Advise #${form.entryNo}`
             : `Payment Advise #${form.entryNo}`
         }
-        hints={['F2 / Enter on Bill No. Pick Bill', 'Running Bill Balance', 'ESC Close']}
+        hints={['F1 Next Section', 'F2 / Enter on Bill No. Pick Bill', 'Enter on Remark New Row', 'ESC Close']}
         showPrint
         isBusy={isSaving}
         onAction={handleAction}
@@ -1050,6 +1196,9 @@ export const PaymentAdviseWindow: React.FC<PaymentAdviseWindowProps> = ({
         loading={isLoadingPending}
         partySelected={Boolean(form.partyId)}
         supplierSelected={Boolean(form.supplierId)}
+        allowZeroBalance={
+          rows.find((r) => r.id === billPickerRowId)?.adjustmentType !== 'AGAINST REF/BILL'
+        }
         onClose={() => setBillPickerRowId(null)}
         onSelectBill={handleBillSelected}
       />
