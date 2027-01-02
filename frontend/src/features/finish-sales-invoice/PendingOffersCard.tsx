@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -44,8 +44,10 @@ export interface PendingOfferItemDto {
 
 export interface LinkedInvoiceRowSummary {
   offerItemId?: string;
+  bales: string;
   pcs: string;
   meters: string;
+  kgs?: string;
   rtOn: string;
   forceComplete: string;
 }
@@ -62,6 +64,7 @@ interface PendingOffersCardProps {
   onToggleForceCompleteInInvoice: (offerItemId: string, forceComplete: boolean) => void;
   onForceCompleteDirectly: (offerItem: PendingOfferItemDto) => Promise<void>;
   onAddAllPending: () => void;
+  onCloseModal?: () => void;
 }
 
 function formatShortDate(isoDate: string): string {
@@ -85,10 +88,20 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   onToggleForceCompleteInInvoice,
   onForceCompleteDirectly,
   onAddAllPending,
+  onCloseModal,
 }) => {
   const [showCompleted, setShowCompleted] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   if (!partySelected || !supplierSelected) {
     return (
@@ -130,6 +143,47 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   const visiblePending = pendingItems.filter(matchesSearch);
   const visibleCompleted = completedItems.filter(matchesSearch);
 
+  useEffect(() => {
+    if (!onCloseModal) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        onCloseModal();
+        return;
+      }
+      if (visiblePending.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveIdx((i) => Math.min(visiblePending.length - 1, i + 1));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveIdx((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const target = visiblePending[activeIdx] ?? visiblePending[0];
+        if (!target) return;
+        const alreadySelected = invoiceRows.some((r) => r.offerItemId === target.offerItemId);
+        if (!alreadySelected) {
+          onAddOfferItem(target);
+        } else {
+          onCloseModal();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
+  }, [onCloseModal, visiblePending, activeIdx, invoiceRows, onAddOfferItem]);
+
   return (
     <Card className="flex flex-col shrink-0 overflow-hidden">
       <CardHeader
@@ -139,9 +193,13 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setActiveIdx(0);
+                }}
                 placeholder="Search Offer #, Item..."
                 className="h-7 w-44 sm:w-52 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               />
@@ -200,15 +258,22 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visiblePending.map((item) => {
+              {visiblePending.map((item, idx) => {
+                const isActive = idx === activeIdx;
                 const linkedRows = invoiceRows.filter((r) => r.offerItemId === item.offerItemId);
                 const isSelected = linkedRows.length > 0;
+                const qtyUnit = (item.qtyType || '').trim().toUpperCase();
                 const currentBillQty = linkedRows.reduce((sum, r) => {
-                  const val =
-                    item.qtyType === 'PCS'
-                      ? parseFloat(r.pcs) || parseFloat(r.meters) || 0
-                      : parseFloat(r.meters) || 0;
-                  return sum + val;
+                  if (qtyUnit === 'PCS' || qtyUnit === 'PIECE' || qtyUnit === 'PIECES') {
+                    return sum + (parseFloat(r.pcs) || 0);
+                  }
+                  if (qtyUnit === 'KG' || qtyUnit === 'KGS' || qtyUnit === 'KILOGRAM') {
+                    return sum + (parseFloat(r.kgs ?? '') || 0);
+                  }
+                  if (qtyUnit === 'BALE' || qtyUnit === 'BALES') {
+                    return sum + (parseFloat(r.bales) || 0);
+                  }
+                  return sum + (parseFloat(r.meters) || 0);
                 }, 0);
                 const isForceComplete = linkedRows.some((r) => r.forceComplete === 'YES');
                 const afterSaveRemaining = isForceComplete
@@ -218,7 +283,14 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                 return (
                   <tr
                     key={item.offerItemId}
-                    className={isSelected ? 'bg-brand-50/40' : 'hover:bg-slate-50/80'}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    className={
+                      isActive
+                        ? 'bg-sky-100/80 ring-1 ring-inset ring-sky-300'
+                        : isSelected
+                        ? 'bg-brand-50/40'
+                        : 'hover:bg-slate-50/80'
+                    }
                   >
                     <td className="px-3 py-2 text-center">
                       <input

@@ -434,6 +434,67 @@ finishSalesInvoicesRouter.get('/next-entry-no', async (_req, res, next) => {
   }
 });
 
+finishSalesInvoicesRouter.get('/check-unique', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ctx = await getActiveContext();
+    const supplierId = cleanStr(req.query.supplierId);
+    const suppBillNo = cleanStr(req.query.suppBillNo)?.toUpperCase() ?? null;
+    const caseNo = cleanStr(req.query.caseNo)?.toUpperCase() ?? null;
+    const excludeInvoiceId = cleanStr(req.query.excludeInvoiceId) ?? undefined;
+
+    if (!supplierId) {
+      res.json({ ok: true });
+      return;
+    }
+
+    if (suppBillNo) {
+      const dupBill = await prisma.finishSalesInvoice.findFirst({
+        where: {
+          companyId: ctx.companyId,
+          supplierId,
+          suppBillNo: { equals: suppBillNo, mode: 'insensitive' },
+          ...(excludeInvoiceId ? { id: { not: excludeInvoiceId } } : {}),
+        },
+        select: { entryNo: true },
+      });
+      if (dupBill) {
+        res.json({
+          ok: false,
+          field: 'suppBillNo',
+          error: `Bill No. "${suppBillNo}" already exists for this supplier (Inv #${dupBill.entryNo}).`,
+        });
+        return;
+      }
+    }
+
+    if (caseNo) {
+      const dupCase = await prisma.finishSalesInvoiceItem.findFirst({
+        where: {
+          invoice: {
+            companyId: ctx.companyId,
+            supplierId,
+            ...(excludeInvoiceId ? { id: { not: excludeInvoiceId } } : {}),
+          },
+          caseNo: { equals: caseNo, mode: 'insensitive' },
+        },
+        select: { caseNo: true, invoice: { select: { entryNo: true } } },
+      });
+      if (dupCase) {
+        res.json({
+          ok: false,
+          field: 'caseNo',
+          error: `Case No. "${caseNo}" already exists for this supplier (Inv #${dupCase.invoice.entryNo}).`,
+        });
+        return;
+      }
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 finishSalesInvoicesRouter.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ctx = await getActiveContext();
@@ -605,7 +666,7 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
             financialYearId: ctx.financialYearId,
             entryNo,
             billDate,
-            suppBillNo: cleanStr(body.suppBillNo),
+            suppBillNo: cleanStr(body.suppBillNo)?.toUpperCase() ?? null,
             partyId,
             supplierId,
             agentId,
@@ -815,7 +876,7 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
           where: { id },
           data: {
             billDate,
-            suppBillNo: cleanStr(body.suppBillNo),
+            suppBillNo: cleanStr(body.suppBillNo)?.toUpperCase() ?? null,
             partyId,
             supplierId,
             agentId,

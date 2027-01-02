@@ -225,6 +225,7 @@ finishOffersRouter.get('/pending', async (req: Request, res: Response, next: Nex
                 pcs: true,
                 meters: true,
                 kgs: true,
+                bales: true,
               },
             },
           },

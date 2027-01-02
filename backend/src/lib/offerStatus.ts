@@ -10,6 +10,7 @@ export interface OfferItemBalanceInput {
     pcs: Prisma.Decimal | number | string;
     meters: Prisma.Decimal | number | string;
     kgs?: Prisma.Decimal | number | string;
+    bales?: Prisma.Decimal | number | string | null;
   }>;
 }
 
@@ -27,6 +28,7 @@ export function computeOfferItemBalance(item: OfferItemBalanceInput): {
   const unitUpper = (item.qtyType || '').trim().toUpperCase();
   const isPcs = unitUpper === 'PCS' || unitUpper === 'PIECE' || unitUpper === 'PIECES';
   const isKg = unitUpper === 'KG' || unitUpper === 'KGS' || unitUpper === 'KILOGRAM';
+  const isBale = unitUpper === 'BALE' || unitUpper === 'BALES';
 
   const billedQty = Number(
     item.invoiceItems
@@ -37,6 +39,10 @@ export function computeOfferItemBalance(item: OfferItemBalanceInput): {
         }
         if (isKg) {
           const val = Number(inv.kgs ?? 0) > 0 ? Number(inv.kgs ?? 0) : Number(inv.meters);
+          return sum + val;
+        }
+        if (isBale) {
+          const val = Number(inv.bales ?? 0) > 0 ? Number(inv.bales ?? 0) : 0;
           return sum + val;
         }
         return sum + Number(inv.meters);
@@ -72,7 +78,7 @@ export async function recomputeOfferStatuses(
       items: {
         include: {
           invoiceItems: {
-            select: { pcs: true, meters: true, kgs: true },
+            select: { pcs: true, meters: true, kgs: true, bales: true },
           },
         },
       },

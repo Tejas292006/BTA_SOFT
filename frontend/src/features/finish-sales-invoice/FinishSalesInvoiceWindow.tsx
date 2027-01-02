@@ -835,6 +835,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     const rawQtyUnit = (offerItem.qtyType || '').trim().toUpperCase();
     const isQtyPcs = rawQtyUnit === 'PCS' || rawQtyUnit === 'PIECE' || rawQtyUnit === 'PIECES';
     const isQtyKg = rawQtyUnit === 'KG' || rawQtyUnit === 'KGS' || rawQtyUnit === 'KILOGRAM';
+    const isQtyBale = rawQtyUnit === 'BALE' || rawQtyUnit === 'BALES';
+    const isQtyMeter = rawQtyUnit === 'METER' || rawQtyUnit === 'MTR' || rawQtyUnit === 'MTRS' || rawQtyUnit === 'M';
 
     const rawRateUnit = (offerItem.rateOn || offerItem.qtyType || '').trim().toUpperCase();
     const normalizedRtOn =
@@ -844,11 +846,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         ? 'KG'
         : 'METER';
 
-    // Copy original offer values faithfully using qtyType (never multiply qty * cut)
+    // Copy original offer values faithfully into their exact column (never convert Bale/Pcs/Kg into Meters)
+    const balesNum = isQtyBale ? qty : 0;
     const pcsNum = isQtyPcs ? qty : offerItem.pcs > 0 ? offerItem.pcs : 0;
-    const metersNum = !isQtyPcs && !isQtyKg ? qty : 0;
+    const metersNum = isQtyMeter ? qty : 0;
     const kgsNum = isQtyKg ? qty : (offerItem.kgs ?? 0) > 0 ? Number(offerItem.kgs) : 0;
 
+    const balesStr = balesNum > 0 ? String(balesNum) : '';
     const pcsStr = pcsNum > 0 ? String(pcsNum) : '';
     const metersStr = metersNum > 0 ? metersNum.toFixed(2) : '';
     const kgsStr = kgsNum > 0 ? String(kgsNum) : '';
@@ -867,7 +871,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       itemName: offerItem.itemName,
       categoryName: (offerItem as PendingOfferItemDto & { categoryName?: string }).categoryName ?? '',
       descr: offerItem.shadeDet || offerItem.remark || '',
-      bales: '',
+      bales: balesStr,
       cut: offerItem.cutName || (offerItem.cut !== null ? String(offerItem.cut) : ''),
       pcs: pcsStr,
       meters: metersStr,
@@ -1193,6 +1197,63 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     focusField(fieldId);
   };
 
+  useEffect(() => {
+    const billNo = form.suppBillNo.trim().toUpperCase();
+    if (!form.supplierId || !billNo) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ supplierId: form.supplierId, suppBillNo: billNo });
+        if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
+        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`);
+        const data = await res.json().catch(() => ({ ok: true }));
+        if (data && data.ok === false && data.field === 'suppBillNo' && data.error) {
+          setFieldErrors((prev) => ({ ...prev, suppBillNo: data.error }));
+        } else {
+          setFieldErrors((prev) => {
+            if (!prev.suppBillNo || !prev.suppBillNo.toLowerCase().includes('already exists')) return prev;
+            const next = { ...prev };
+            delete next.suppBillNo;
+            return next;
+          });
+        }
+      } catch {
+        // Ignore transient network errors during live check
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [form.supplierId, form.suppBillNo, editingInvoiceId]);
+
+  const checkCaseNoUnique = useCallback(
+    async (rowId: string, rawCase: string): Promise<boolean> => {
+      const c = rawCase.trim().toUpperCase();
+      if (!c || !form.supplierId) return true;
+      const intraDup = items.find((r) => r.id !== rowId && r.caseNo.trim().toUpperCase() === c);
+      if (intraDup) {
+        const msg = `Case No. "${c}" is already used in another row of this invoice.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        focusField(`cell-${rowId}-caseNo`);
+        return false;
+      }
+      try {
+        const params = new URLSearchParams({ supplierId: form.supplierId, caseNo: c });
+        if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
+        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`);
+        const data = await res.json().catch(() => ({ ok: true }));
+        if (data && data.ok === false && data.error) {
+          setErrorMessage(data.error);
+          onStatusToast(data.error);
+          focusField(`cell-${rowId}-caseNo`);
+          return false;
+        }
+      } catch {
+        // Ignore transient errors; backend enforces on save
+      }
+      return true;
+    },
+    [form.supplierId, items, editingInvoiceId, onStatusToast],
+  );
+
   const handleSaveEntry = async () => {
     setFieldErrors({});
     if (!form.billDate.trim()) {
@@ -1362,8 +1423,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to save Finish Sales Invoice.';
       const lower = msg.toLowerCase();
-      if (lower.includes('supplier bill no')) {
+      if (lower.includes('supplier bill no') || lower.includes('bill no.')) {
         setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', msg);
+      } else if (lower.includes('case no')) {
+        const match = msg.match(/"([^"]+)"/);
+        const dupVal = match ? match[1].toUpperCase() : '';
+        const dupRow = dupVal
+          ? items.find((r) => r.caseNo.trim().toUpperCase() === dupVal)
+          : items.find((r) => r.caseNo.trim());
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        if (dupRow) {
+          setSelectedItemId(dupRow.id);
+          focusField(`cell-${dupRow.id}-caseNo`);
+        }
       } else if (lower.includes('net amount')) {
         setFieldErrorAndFocus('manualNetAmount', 'inv-manual-net', msg);
       } else {
@@ -1526,6 +1599,13 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Supp. Bill No. *"
               value={form.suppBillNo}
               onChange={updateField('suppBillNo')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && fieldErrors.suppBillNo) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onStatusToast(fieldErrors.suppBillNo);
+                }
+              }}
               error={fieldErrors.suppBillNo}
               tabular
             />
@@ -1706,6 +1786,12 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
             }
           }}
           onCellKeyDown={(rowId, key, e) => {
+            if (key === 'caseNo' && e.key === 'Enter') {
+              const curRow = items.find((r) => r.id === rowId);
+              if (curRow?.caseNo.trim()) {
+                void checkCaseNoUnique(rowId, curRow.caseNo);
+              }
+            }
             if (key === 'offerNo' && (e.key === 'F2' || e.key === 'Enter') && pendingOfferItems.length > 0) {
               e.preventDefault();
               e.stopPropagation();
@@ -1864,6 +1950,15 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                 onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}
                 onForceCompleteDirectly={handleForceCompleteDirectly}
                 onAddAllPending={handleAddAllPendingOffers}
+                onCloseModal={() => {
+                  setIsPendingOffersModalOpen(false);
+                  window.setTimeout(() => {
+                    const targetRow = items.find((r) => r.offerItemId) ?? items[0];
+                    if (targetRow) {
+                      document.getElementById(`cell-${targetRow.id}-caseNo`)?.focus();
+                    }
+                  }, 30);
+                }}
               />
             </div>
           </div>

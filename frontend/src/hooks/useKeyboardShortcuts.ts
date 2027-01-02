@@ -34,12 +34,16 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // F1 jumps directly to the next major section (Header -> Line Items -> Sundry/Terms -> Save)
+      // F1 jumps directly to the next major section (Header -> Line Items -> Sundry/Terms -> Save button)
       if ((e.key === 'F1' || e.code === 'F1') && !isPaletteOpen) {
         e.preventDefault();
         const sections = Array.from(
           document.querySelectorAll<HTMLElement>('[data-f1-section="true"]'),
         ).filter((el) => el.offsetParent !== null);
+        const saveBtn = document.getElementById('workspace-save-btn');
+        if (saveBtn && saveBtn.offsetParent !== null) {
+          sections.push(saveBtn);
+        }
         if (sections.length === 0) return;
 
         const active = document.activeElement as HTMLElement | null;

@@ -9,6 +9,7 @@ import { F2FieldKind } from '../../config/navigation';
 import { useF2Navigation } from '../../lib/f2Context';
 import {
   computeAmountByRateOn,
+  computeMetersFromCutPcs,
   filterCutsByCategory,
   filterItemsBySupplier,
   RATE_ON_OPTIONS,
@@ -530,6 +531,12 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
             if (updated.cut && allowedCuts.length > 0 && !allowedCuts.some((c) => c.name === updated.cut)) {
               updated.cut = '';
             }
+          }
+        }
+        if (key === 'cut' || key === 'pcs') {
+          const calcMeters = computeMetersFromCutPcs(updated.cut, updated.pcs);
+          if (calcMeters !== null) {
+            updated.quantity = calcMeters;
           }
         }
         if (key === 'qtyType' && ['METER', 'PCS', 'KG'].includes(value.toUpperCase())) {
