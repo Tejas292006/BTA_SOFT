@@ -1456,11 +1456,11 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         </div>
       )}
 
-      {/* 3-Card Header */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-        <Card className="xl:col-span-4">
+      {/* Single Combined Header Card */}
+      <div className="shrink-0" data-f1-section="true">
+        <Card>
           <CardHeader
-            title="Party & Supplier"
+            title="Invoice, Party, Transport & Payment Details"
             icon="storefront"
             action={
               <div className="flex items-center gap-1.5">
@@ -1471,7 +1471,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               </div>
             }
           />
-          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5">
             <FormField
               id="inv-entry"
               label="Entry No."
@@ -1480,7 +1480,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               highlight
               tabular
               readOnly
-              className="col-span-2"
             />
             <FormField
               id="inv-date"
@@ -1490,7 +1489,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('billDate')}
               error={fieldErrors.billDate}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-party"
@@ -1529,7 +1527,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('suppBillNo')}
               error={fieldErrors.suppBillNo}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-supp-agent"
@@ -1537,17 +1534,10 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.suppAgentId}
               onChange={updateField('suppAgentId')}
               optionItems={suppAgentSelectOptions}
-              emptyOptionLabel="Select Supp Agent..."
+              emptyOptionLabel="Select Agent..."
               onKeyDown={openF2OnKey('suppAgent')}
               hintTitle="Press F2 to open Agent Master"
-              className="col-span-2"
             />
-          </div>
-        </Card>
-
-        <Card className="xl:col-span-4">
-          <CardHeader title="Transport & Dispatch" icon="local_shipping" />
-          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-despatch"
               label="Despatch (F2) *"
@@ -1558,7 +1548,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               error={fieldErrors.despatch}
               onKeyDown={openF2OnKey('city')}
               hintTitle="Press F2 to open City Master"
-              className="col-span-2"
             />
             <FormField
               id="inv-transport"
@@ -1577,7 +1566,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="L.R. No."
               value={form.lrNo}
               onChange={updateField('lrNo')}
-              className="col-span-2"
             />
             <FormField
               id="inv-lr-date"
@@ -1586,7 +1574,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.lrDate}
               onChange={updateField('lrDate')}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-bales"
@@ -1595,7 +1582,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('totalBales')}
               error={fieldErrors.totalBales}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-manual-net"
@@ -1606,14 +1592,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               placeholder="Enter Net Amt"
               highlight
               tabular
-              className="col-span-2"
             />
-          </div>
-        </Card>
-
-        <Card className="xl:col-span-4">
-          <CardHeader title="Payment & Salesman" icon="payments" />
-          <div className="p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
             <FormField
               id="inv-pymt-mode"
               label="Payment Mode (F2)"
@@ -1623,7 +1602,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Mode..."
               onKeyDown={openF2OnKey('paymentMode')}
               hintTitle="Press F2 to open Payment Mode Master"
-              className="col-span-2"
             />
             <FormField
               id="inv-side-days"
@@ -1631,7 +1609,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.sideDays}
               onChange={updateField('sideDays')}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-rcpt-date"
@@ -1640,7 +1617,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               value={form.rcptDate}
               onChange={updateField('rcptDate')}
               tabular
-              className="col-span-2"
             />
             <FormField
               id="inv-sample"
@@ -1651,7 +1627,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               emptyOptionLabel="Select Sample..."
               onKeyDown={openF2OnKey('sampleType')}
               hintTitle="Press F2 to open Sample Type Master"
-              className="col-span-2"
             />
             <FormField
               id="inv-sub-agent"
@@ -1669,7 +1644,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="col-span-2"
+              className="col-span-2 sm:col-span-3"
             />
           </div>
         </Card>
@@ -1691,7 +1666,8 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       />
 
       {/* Full-Width Invoice Line Items Table */}
-      <Card className="flex-1 min-h-[140px] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-[140px] flex flex-col overflow-hidden" data-f1-section="true">
+      <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <CardHeader
           title="Invoice Line Items"
           icon="inventory"
@@ -1727,6 +1703,20 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           onSelectRow={setSelectedItemId}
           onCellChange={handleItemChange}
           onCellKeyDown={(rowId, key, e) => {
+            if (e.key === 'Enter' && key === 'forceComplete') {
+              const idx = items.findIndex((r) => r.id === rowId);
+              if (idx === items.length - 1) {
+                e.preventDefault();
+                e.stopPropagation();
+                const next = createEmptyItemRow(items.length + 1, defaults.unitCode);
+                setItems((prev) => [...prev, next]);
+                setSelectedItemId(next.id);
+                window.setTimeout(() => {
+                  document.getElementById(`cell-${next.id}-offerNo`)?.focus();
+                }, 20);
+                return;
+              }
+            }
             if (e.key !== 'F2' && e.code !== 'F2') return;
             e.preventDefault();
             e.stopPropagation();
@@ -1757,9 +1747,10 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           onDeleteRow={deleteItemRow}
         />
       </Card>
+      </div>
 
       {/* Compact Full-Width Bottom Row: Sundry Charges & Bill Summary */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-12 gap-2" data-f1-section="true">
         <Card className="xl:col-span-8 flex flex-col min-h-0 overflow-hidden">
           <CardHeader
             title="Sundry Charges & Discounts (8 Fixed Rows)"

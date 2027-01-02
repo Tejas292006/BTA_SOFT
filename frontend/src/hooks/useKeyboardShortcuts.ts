@@ -34,6 +34,30 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // F1 jumps directly to the next major section (Header -> Line Items -> Sundry/Terms -> Save)
+      if ((e.key === 'F1' || e.code === 'F1') && !isPaletteOpen) {
+        e.preventDefault();
+        const sections = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-f1-section="true"]'),
+        ).filter((el) => el.offsetParent !== null);
+        if (sections.length === 0) return;
+
+        const active = document.activeElement as HTMLElement | null;
+        let currentIdx = -1;
+        if (active) {
+          currentIdx = sections.findIndex((sec) => sec === active || sec.contains(active));
+        }
+        const nextSection = sections[(currentIdx + 1) % sections.length];
+        const targetEl =
+          nextSection.matches('button, input, select')
+            ? nextSection
+            : nextSection.querySelector<HTMLElement>(
+                'input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
+              );
+        targetEl?.focus();
+        return;
+      }
+
       // Replace Tab navigation with Enter key inside forms (unless handled earlier or in palette/textarea/button)
       if (
         e.key === 'Enter' &&

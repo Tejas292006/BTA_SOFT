@@ -892,16 +892,11 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         </div>
       )}
 
-      {/* Header Forms */}
-      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-2 gap-2">
+      {/* Single Combined Header Card */}
+      <div className="shrink-0" data-f1-section="true">
         <Card>
           <CardHeader
-            title="Offer & Party Details"
-            subtitle={
-              editingOfferId
-                ? `Editing saved Entry #${form.entryNo}`
-                : 'All dropdowns strictly loaded from database masters'
-            }
+            title="Offer, Party & Dispatch Details"
             icon="assignment"
             action={
               <div className="flex items-center gap-2">
@@ -912,7 +907,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               </div>
             }
           />
-          <div className="p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1">
+          <div className="p-2 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-1.5">
             <FormField
               id="entry-no"
               label="Entry No."
@@ -950,6 +945,12 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               onChange={updateField('agentOfNo')}
             />
             <FormField
+              id="case-id"
+              label="Case ID No"
+              value={form.caseId}
+              onChange={updateField('caseId')}
+            />
+            <FormField
               id="party-name"
               label="Party Name (F2) *"
               value={form.partyId}
@@ -981,16 +982,16 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               onKeyDown={openF2OnKey('suppAgent')}
               hintTitle="Press F2 to open Agent Master"
             />
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Dispatch & Agent Details"
-            subtitle="Transport route, broker & shade instructions"
-            icon="local_shipping"
-          />
-          <div className="p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1">
+            <FormField
+              id="sub-agent"
+              label="Sub Agent (F2)"
+              value={form.subAgentId}
+              onChange={updateField('subAgentId')}
+              optionItems={subAgentSelectOptions}
+              emptyOptionLabel="Select Sub Agent..."
+              onKeyDown={openF2OnKey('subAgent')}
+              hintTitle="Press F2 to open Agent Master"
+            />
             <FormField
               id="transport"
               label="Transport (F2) *"
@@ -1013,22 +1014,6 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               hintTitle="Press F2 to open City Master"
             />
             <FormField
-              id="sub-agent"
-              label="Sub Agent (F2)"
-              value={form.subAgentId}
-              onChange={updateField('subAgentId')}
-              optionItems={subAgentSelectOptions}
-              emptyOptionLabel="Select Sub Agent..."
-              onKeyDown={openF2OnKey('subAgent')}
-              hintTitle="Press F2 to open Agent Master"
-            />
-            <FormField
-              id="case-id"
-              label="Case ID No"
-              value={form.caseId}
-              onChange={updateField('caseId')}
-            />
-            <FormField
               id="shade-detail"
               label="Shade Detail"
               value={form.shadeDetail}
@@ -1039,14 +1024,15 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
               label="Remarks"
               value={form.remarks}
               onChange={updateField('remarks')}
-              className="sm:col-span-2 lg:col-span-4"
+              className="sm:col-span-2"
             />
           </div>
         </Card>
       </div>
 
       {/* Item Entry Table */}
-      <Card className="flex-1 min-h-[160px] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-[160px] flex flex-col overflow-hidden" data-f1-section="true">
+      <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <CardHeader
           title="Offer Line Items"
           icon="table_rows"
@@ -1073,6 +1059,20 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           onSelectRow={setSelectedRowId}
           onCellChange={handleCellChange}
           onCellKeyDown={(rowId, key, e) => {
+            if (e.key === 'Enter' && key === 'remark') {
+              const idx = rows.findIndex((r) => r.id === rowId);
+              if (idx === rows.length - 1) {
+                e.preventDefault();
+                e.stopPropagation();
+                const next = createEmptyRow(rows.length + 1, defaults.unitCode);
+                setRows((prev) => [...prev, next]);
+                setSelectedRowId(next.id);
+                window.setTimeout(() => {
+                  document.getElementById(`cell-${next.id}-itemName`)?.focus();
+                }, 20);
+                return;
+              }
+            }
             if (e.key !== 'F2' && e.code !== 'F2') return;
             e.preventDefault();
             e.stopPropagation();
@@ -1116,8 +1116,10 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           onDeleteRow={deleteRow}
         />
       </Card>
+      </div>
 
       {/* Terms & Conditions */}
+      <div className="shrink-0" data-f1-section="true">
       <Card className="shrink-0">
         <CardHeader
           title="Terms & Conditions"
@@ -1148,6 +1150,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
           })}
         </div>
       </Card>
+      </div>
 
       <WorkspaceActionBar
         entryLabel={`Finish Offer #${form.entryNo}`}
