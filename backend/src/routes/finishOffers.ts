@@ -440,6 +440,23 @@ finishOffersRouter.post('/', async (req: Request, res: Response, next: NextFunct
       }
     }
     const terms = normalizeTerms(body.terms);
+    const caseIdNo = cleanStr(body.caseIdNo ?? body.caseId);
+    if (caseIdNo) {
+      const dupOfferCase = await prisma.finishOffer.findFirst({
+        where: {
+          companyId: ctx.companyId,
+          supplierId,
+          caseIdNo: { equals: caseIdNo, mode: 'insensitive' },
+        },
+        select: { entryNo: true, caseIdNo: true },
+      });
+      if (dupOfferCase) {
+        res.status(400).json({
+          error: `Case No. "${caseIdNo}" already exists for this supplier (Offer #${dupOfferCase.entryNo}).`,
+        });
+        return;
+      }
+    }
 
     const created = await prisma.$transaction(
       async (tx) => {
@@ -568,6 +585,24 @@ finishOffersRouter.put('/:id', async (req: Request, res: Response, next: NextFun
       }
     }
     const terms = normalizeTerms(body.terms);
+    const caseIdNo = cleanStr(body.caseIdNo ?? body.caseId);
+    if (caseIdNo) {
+      const dupOfferCase = await prisma.finishOffer.findFirst({
+        where: {
+          companyId: ctx.companyId,
+          supplierId,
+          id: { not: id },
+          caseIdNo: { equals: caseIdNo, mode: 'insensitive' },
+        },
+        select: { entryNo: true, caseIdNo: true },
+      });
+      if (dupOfferCase) {
+        res.status(400).json({
+          error: `Case No. "${caseIdNo}" already exists for this supplier (Offer #${dupOfferCase.entryNo}).`,
+        });
+        return;
+      }
+    }
 
     const updated = await prisma.$transaction(
       async (tx) => {

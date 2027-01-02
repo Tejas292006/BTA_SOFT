@@ -170,6 +170,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     if (e.key === 'Enter' && menuOpen) {
       e.preventDefault();
       e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
       const targetItem =
         (activeIdx >= 0 && metaItems[activeIdx]) ||
         metaItems[0];

@@ -76,6 +76,97 @@ export function useKeyboardShortcuts({
         }
       }
 
+      // Arrow key navigation (Up/Down/Left/Right) across form fields and DataTable grid cells
+      if (
+        (e.key === 'ArrowRight' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowUp') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isPaletteOpen &&
+        !e.defaultPrevented
+      ) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'SELECT' ||
+            target.getAttribute('data-form-select') === 'true')
+        ) {
+          const isTextInput =
+            target.tagName === 'INPUT' &&
+            ((target as HTMLInputElement).type === 'text' ||
+              (target as HTMLInputElement).type === 'search' ||
+              (target as HTMLInputElement).type === 'email' ||
+              (target as HTMLInputElement).type === 'tel');
+          const isDateInput =
+            target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'date';
+          const isSelect =
+            target.tagName === 'SELECT' || target.getAttribute('data-form-select') === 'true';
+
+          // Don't hijack cursor movement inside non-empty text unless at start/end edge
+          if (isTextInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            const inp = target as HTMLInputElement;
+            const start = inp.selectionStart ?? 0;
+            const end = inp.selectionEnd ?? 0;
+            const atStart = start === 0 && end === 0;
+            const atEnd = start === inp.value.length && end === inp.value.length;
+            if (e.key === 'ArrowLeft' && !atStart) return;
+            if (e.key === 'ArrowRight' && !atEnd) return;
+          }
+
+          if (isDateInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            return;
+          }
+
+          // Vertical arrows inside a DataTable row jump to the same column in next/previous row
+          const cellTd = target.closest('td');
+          const cellTr = target.closest('tr');
+          if (cellTd && cellTr && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isSelect) {
+            const colIndex = Array.from(cellTr.children).indexOf(cellTd);
+            const nextTr =
+              e.key === 'ArrowDown'
+                ? (cellTr.nextElementSibling as HTMLElement | null)
+                : (cellTr.previousElementSibling as HTMLElement | null);
+            if (nextTr && colIndex >= 0 && nextTr.children[colIndex]) {
+              const targetCtrl = nextTr.children[colIndex].querySelector<HTMLElement>(
+                'input:not([disabled]):not([readonly]), select:not([disabled])',
+              );
+              if (targetCtrl) {
+                e.preventDefault();
+                targetCtrl.focus();
+                return;
+              }
+            }
+          }
+
+          // Don't hijack Up/Down inside <select> so option selection keeps working naturally
+          if (isSelect && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            return;
+          }
+
+          // Horizontal (Left/Right) or vertical (non-table Up/Down) movement between focusable fields
+          const focusables = Array.from(
+            document.querySelectorAll<HTMLElement>(
+              'input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
+            ),
+          ).filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
+
+          const currentIdx = focusables.indexOf(target);
+          if (currentIdx !== -1) {
+            const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+            const nextIdx = currentIdx + delta;
+            if (nextIdx >= 0 && nextIdx < focusables.length) {
+              e.preventDefault();
+              focusables[nextIdx].focus();
+              return;
+            }
+          }
+        }
+      }
+
       if (!(e.ctrlKey || e.metaKey)) return;
 
       const key = e.key.toLowerCase();

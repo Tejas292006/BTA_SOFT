@@ -623,12 +623,43 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const sundryColumns = useMemo<TableColumn<SundryRow>[]>(
     () => [
       { key: 'sno', header: '#', widthClass: 'w-[5%]', readOnly: true, tabular: true },
-      { key: 'sundryName', header: 'Sundry Name', widthClass: 'w-[30%]', readOnly: true },
-      { key: 'addLess', header: 'Add/Less', widthClass: 'w-[12%]', readOnly: true },
-      { key: 'calcBy', header: 'Calc. By', widthClass: 'w-[13%]', readOnly: true },
-      { key: 'calcOn', header: 'Calc. On', widthClass: 'w-[14%]', readOnly: true },
+      { key: 'sundryName', header: 'Sundry Name', widthClass: 'w-[28%]', readOnly: true },
+      { key: 'addLess', header: 'Add/Less', widthClass: 'w-[10%]', readOnly: true },
+      {
+        key: 'calcBy',
+        header: 'Calc. By',
+        widthClass: 'w-[14%]',
+        options: ['PER(%)', 'RATE', 'AMOUNT'],
+      },
+      {
+        key: 'calcOn',
+        header: 'Calc. On',
+        widthClass: 'w-[16%]',
+        getOptionItems: (row) => {
+          if (isGstSundryName(row.sundryName)) {
+            if (row.calcBy === 'PER(%)') return [{ value: 'NET VALUE', label: 'NET VALUE' }];
+            if (row.calcBy === 'RATE') {
+              return [
+                { value: 'METER', label: 'Meter' },
+                { value: 'PCS', label: 'Pcs' },
+                { value: 'KG', label: 'Kg' },
+              ];
+            }
+            return [{ value: 'Manual', label: 'Manual' }];
+          }
+          if (row.calcBy === 'PER(%)') return [{ value: 'GROSS VALUE', label: 'GROSS VALUE' }];
+          if (row.calcBy === 'RATE') {
+            return [
+              { value: 'METER', label: 'Meter' },
+              { value: 'PCS', label: 'Pcs' },
+              { value: 'KG', label: 'Kg' },
+            ];
+          }
+          return [{ value: 'Manual', label: 'Manual' }];
+        },
+      },
       { key: 'rateAmt', header: '%/Rate/Amt', widthClass: 'w-[13%]', align: 'right', tabular: true },
-      { key: 'amount', header: 'Amount', widthClass: 'w-[13%]', align: 'right', tabular: true },
+      { key: 'amount', header: 'Amount', widthClass: 'w-[14%]', align: 'right', tabular: true, readOnly: true },
     ],
     [],
   );
@@ -665,19 +696,41 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     });
   };
 
+  const computeNonGstSundryValue = (
+    r: SundryRow,
+    gross: number,
+    totalMeters: number,
+    totalPcs: number,
+    totalKgs: number,
+  ): number => {
+    const rateVal = parseFloat(r.rateAmt) || 0;
+    if (r.calcBy === 'PER(%)') {
+      return (gross * rateVal) / 100;
+    }
+    if (r.calcBy === 'RATE') {
+      const basis = (r.calcOn || '').trim().toUpperCase();
+      const qtyBase =
+        basis === 'PCS' || basis === 'PIECE'
+          ? totalPcs
+          : basis === 'KG' || basis === 'KGS'
+          ? totalKgs
+          : totalMeters;
+      return qtyBase * rateVal;
+    }
+    return rateVal;
+  };
+
   const totals = useMemo(() => {
     const pcs = items.reduce((s, r) => s + (parseFloat(r.pcs) || 0), 0);
     const meters = items.reduce((s, r) => s + (parseFloat(r.meters) || 0), 0);
+    const kgs = items.reduce((s, r) => s + (parseFloat(r.kgs) || 0), 0);
     const gross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
 
     const nonGstSundries = sundryRows.filter((r) => !isGstSundryName(r.sundryName));
     const gstSundries = sundryRows.filter((r) => isGstSundryName(r.sundryName));
 
     const sundryDelta = nonGstSundries.reduce((s, r) => {
-      const val =
-        r.calcBy === 'PER(%)' && r.calcOn.toUpperCase() === 'GROSS VALUE'
-          ? (gross * (parseFloat(r.rateAmt) || 0)) / 100
-          : parseFloat(r.amount) || 0;
+      const val = computeNonGstSundryValue(r, gross, meters, pcs, kgs);
       return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
     }, 0);
 
@@ -687,12 +740,16 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     let gstAmount = 0;
     if (gstSundries.length > 0) {
       gstAmount = gstSundries.reduce((s, r) => {
-        const val =
-          r.calcBy === 'PER(%)'
-            ? (taxableTotal * (parseFloat(r.rateAmt) || 0)) / 100
-            : parseFloat(r.amount) || 0;
+        const rateVal = parseFloat(r.rateAmt) || 0;
+        let val = rateVal;
         if (r.calcBy === 'PER(%)') {
-          gstRateLabel = String(parseFloat(r.rateAmt) || 0);
+          val = (taxableTotal * rateVal) / 100;
+          gstRateLabel = String(rateVal);
+        } else if (r.calcBy === 'RATE') {
+          const basis = (r.calcOn || '').trim().toUpperCase();
+          const qtyBase =
+            basis === 'PCS' || basis === 'PIECE' ? pcs : basis === 'KG' || basis === 'KGS' ? kgs : meters;
+          val = qtyBase * rateVal;
         }
         return r.addLess.toUpperCase() === 'LESS' ? s - val : s + val;
       }, 0);
@@ -721,24 +778,30 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   const recomputeSundryAmounts = useCallback(
     (nextItems: InvoiceItemRow[], rawSundry: SundryRow[]): SundryRow[] => {
       const nextGross = nextItems.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      const nextMeters = nextItems.reduce((s, r) => s + (parseFloat(r.meters) || 0), 0);
+      const nextPcs = nextItems.reduce((s, r) => s + (parseFloat(r.pcs) || 0), 0);
+      const nextKgs = nextItems.reduce((s, r) => s + (parseFloat(r.kgs) || 0), 0);
       let nonGstDelta = 0;
       const afterNonGst = rawSundry.map((s) => {
         if (isGstSundryName(s.sundryName)) return s;
-        let amtNum = parseFloat(s.amount) || 0;
-        if (s.calcBy === 'PER(%)' && s.calcOn.toUpperCase() === 'GROSS VALUE') {
-          amtNum = (nextGross * (parseFloat(s.rateAmt) || 0)) / 100;
-        }
+        const amtNum = computeNonGstSundryValue(s, nextGross, nextMeters, nextPcs, nextKgs);
         nonGstDelta += s.addLess.toUpperCase() === 'LESS' ? -amtNum : amtNum;
         return { ...s, amount: amtNum.toFixed(2) };
       });
       const taxableTotal = nextGross + nonGstDelta;
       return afterNonGst.map((s) => {
         if (!isGstSundryName(s.sundryName)) return s;
+        const rateVal = parseFloat(s.rateAmt) || 0;
         if (s.calcBy === 'PER(%)') {
-          const pct = parseFloat(s.rateAmt) || 0;
-          return { ...s, amount: ((taxableTotal * pct) / 100).toFixed(2) };
+          return { ...s, amount: ((taxableTotal * rateVal) / 100).toFixed(2) };
         }
-        return s;
+        if (s.calcBy === 'RATE') {
+          const basis = (s.calcOn || '').trim().toUpperCase();
+          const qtyBase =
+            basis === 'PCS' || basis === 'PIECE' ? nextPcs : basis === 'KG' || basis === 'KGS' ? nextKgs : nextMeters;
+          return { ...s, amount: (qtyBase * rateVal).toFixed(2) };
+        }
+        return { ...s, amount: rateVal.toFixed(2) };
       });
     },
     [],
@@ -973,38 +1036,17 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
   };
 
   const handleSundryChange = (rowId: string, key: keyof SundryRow, value: string) => {
-    const currentGross = items.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
     setSundryRows((prev) => {
       const updatedList = prev.map((r) => {
         if (r.id !== rowId) return r;
         const updated = { ...r, [key]: value };
-        if (key === 'sundryName' && value) {
-          const matched = sundriesMaster.find((s) => s.name === value);
-          if (matched) {
-            updated.addLess = matched.addLess;
-            updated.calcBy = matched.calcBy === 'PER' ? 'PER(%)' : 'AMOUNT';
-            updated.calcOn = isGstSundryName(value)
-              ? 'NET VALUE'
-              : matched.calcOn === 'GROSS_VALUE'
-              ? 'GROSS VALUE'
-              : 'Manual';
-            updated.rateAmt =
-              isGstSundryName(value) && Number(matched.defaultRateOrAmt) === 0
-                ? '5.00'
-                : Number(matched.defaultRateOrAmt).toFixed(2);
-          } else if (isGstSundryName(value)) {
-            updated.addLess = 'ADD';
-            updated.calcBy = 'PER(%)';
-            updated.calcOn = 'NET VALUE';
-            updated.rateAmt = '5.00';
-          }
-        }
-        if (key === 'sundryName' || key === 'rateAmt' || key === 'calcBy' || key === 'calcOn') {
-          const rateVal = parseFloat(updated.rateAmt) || 0;
-          if (updated.calcBy === 'PER(%)' && updated.calcOn.toUpperCase() === 'GROSS VALUE') {
-            updated.amount = ((currentGross * rateVal) / 100).toFixed(2);
-          } else if (updated.calcBy === 'AMOUNT' && (key === 'rateAmt' || key === 'sundryName')) {
-            updated.amount = rateVal.toFixed(2);
+        if (key === 'calcBy') {
+          if (value === 'PER(%)') {
+            updated.calcOn = isGstSundryName(updated.sundryName) ? 'NET VALUE' : 'GROSS VALUE';
+          } else if (value === 'RATE') {
+            updated.calcOn = 'METER';
+          } else {
+            updated.calcOn = 'Manual';
           }
         }
         return updated;
@@ -1090,8 +1132,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
           return sKey === baseKey || sKey.includes(baseKey.replace('CHARGES', ''));
         });
         if (!matched) return baseRow;
+        const rawCalcBy = String(matched.calcBy ?? 'AMOUNT').toUpperCase();
+        const mappedCalcBy = rawCalcBy === 'PER' ? 'PER(%)' : rawCalcBy === 'RATE' ? 'RATE' : 'AMOUNT';
+        const rawCalcOn = String(matched.calcOn ?? 'MANUAL').toUpperCase();
+        const mappedCalcOn =
+          rawCalcOn === 'GROSS_VALUE'
+            ? 'GROSS VALUE'
+            : rawCalcOn === 'NET_VALUE'
+            ? 'NET VALUE'
+            : rawCalcOn === 'METER' || rawCalcOn === 'PCS' || rawCalcOn === 'KG'
+            ? rawCalcOn
+            : 'Manual';
         return {
           ...baseRow,
+          calcBy: mappedCalcBy,
+          calcOn: mappedCalcOn,
           rateAmt: Number(matched.rateOrAmt).toFixed(2),
           amount: Number(matched.amount).toFixed(2),
         };
@@ -1243,9 +1298,11 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       if (!c) continue;
       const upper = c.toUpperCase();
       if (seenCases.has(upper)) {
-        const msg = `Duplicate Case No. "${c}" in Invoice Line Items. Each item must have a unique Case No.`;
+        const msg = `Duplicate Case No. "${c}" in Invoice Line Items. Same Case No. cannot repeat for the same Supplier.`;
         setErrorMessage(msg);
         onStatusToast(msg);
+        setSelectedItemId(row.id);
+        focusField(`cell-${row.id}-caseNo`);
         return;
       }
       seenCases.add(upper);

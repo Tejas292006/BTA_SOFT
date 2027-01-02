@@ -57,13 +57,18 @@ function toSundryDirection(val: unknown): SundryDirection {
 
 function toSundryCalcBy(val: unknown): SundryCalcBy {
   const upper = String(val ?? 'AMOUNT').trim().toUpperCase();
-  return upper.startsWith('PER') ? 'PER' : 'AMOUNT';
+  if (upper.startsWith('PER')) return 'PER';
+  if (upper === 'RATE') return 'RATE';
+  return 'AMOUNT';
 }
 
 function toSundryCalcOn(val: unknown): SundryCalcOn {
   const upper = String(val ?? 'MANUAL').trim().toUpperCase().replace(/\s+/g, '_');
   if (upper === 'GROSS_VALUE') return 'GROSS_VALUE';
   if (upper === 'NET_VALUE') return 'NET_VALUE';
+  if (upper === 'METER' || upper === 'MTR') return 'METER';
+  if (upper === 'PCS' || upper === 'PIECE') return 'PCS';
+  if (upper === 'KG' || upper === 'KGS') return 'KG';
   return 'MANUAL';
 }
 
@@ -268,7 +273,7 @@ async function normalizeInvoiceItems(
       offerItemId: validOfferItemId,
       offerNo: cleanStr(row.offerNo),
       suppOffNo: cleanStr(row.suppOffNo ?? row.suppOffN),
-      caseNo: cleanStr(row.caseNo),
+      caseNo: cleanStr(row.caseNo)?.toUpperCase() ?? null,
       itemId: itemByLowerName.get(itemName.toLowerCase()) ?? null,
       itemName,
       categoryName: cleanStr(row.categoryName)?.toUpperCase() ?? null,
@@ -312,7 +317,10 @@ function isGstSundryName(name: string): boolean {
   return upper === 'ADD GST TAX' || upper === 'GST TAX' || upper.includes('GST');
 }
 
-function normalizeSundries(rawSundries: unknown): {
+function normalizeSundries(
+  rawSundries: unknown,
+  itemTotals?: { grossAmount: number; totalMeters: number; totalPcs: number; totalKgs: number },
+): {
   sundries: NormalizedSundryInput[];
   sundryDelta: number;
   gstDelta: number;
@@ -336,7 +344,24 @@ function normalizeSundries(rawSundries: unknown): {
     const calcBy = toSundryCalcBy(r.calcBy);
     const calcOn = toSundryCalcOn(r.calcOn);
     const rateOrAmt = toNumber(r.rateOrAmt ?? r.rateAmt, 0);
-    const amount = Number(toNumber(r.amount, 0).toFixed(2));
+
+    let computedAmt = toNumber(r.amount, 0);
+    if (itemTotals && !isGstSundryName(sundryName)) {
+      if (calcBy === 'PER' && calcOn === 'GROSS_VALUE') {
+        computedAmt = (itemTotals.grossAmount * rateOrAmt) / 100;
+      } else if (calcBy === 'RATE') {
+        const qtyBase =
+          calcOn === 'PCS'
+            ? itemTotals.totalPcs
+            : calcOn === 'KG'
+            ? itemTotals.totalKgs
+            : itemTotals.totalMeters;
+        computedAmt = qtyBase * rateOrAmt;
+      } else if (calcBy === 'AMOUNT') {
+        computedAmt = rateOrAmt;
+      }
+    }
+    const amount = Number(computedAmt.toFixed(2));
     const signed = addLess === 'LESS' ? -amount : amount;
 
     if (isGstSundryName(sundryName)) {
@@ -535,7 +560,12 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
       return;
     }
 
-    const { sundries, sundryDelta } = normalizeSundries(body.sundries);
+    const { sundries, sundryDelta } = normalizeSundries(body.sundries, {
+      grossAmount,
+      totalMeters,
+      totalPcs,
+      totalKgs,
+    });
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
     const { netAmount, roundOff } = computeInvoiceNetTotals(
       grossAmount,
@@ -744,7 +774,12 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
       .filter((oid): oid is string => Boolean(oid));
     const allAffectedOfferIds = Array.from(new Set([...previousOfferIds, ...affectedOfferIds]));
 
-    const { sundries, sundryDelta } = normalizeSundries(body.sundries);
+    const { sundries, sundryDelta } = normalizeSundries(body.sundries, {
+      grossAmount,
+      totalMeters,
+      totalPcs,
+      totalKgs,
+    });
     const otherCommAmt = toNumber(body.otherCommAmt, 0);
     const { netAmount, roundOff } = computeInvoiceNetTotals(
       grossAmount,

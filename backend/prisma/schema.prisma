@@ -56,12 +56,16 @@ enum SundryDirection {
 enum SundryCalcBy {
   AMOUNT
   PER
+  RATE
 }
 
 enum SundryCalcOn {
   MANUAL
   GROSS_VALUE
   NET_VALUE
+  METER
+  PCS
+  KG
 }
 
 enum AdjustmentType {
