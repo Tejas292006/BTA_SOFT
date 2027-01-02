@@ -927,9 +927,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   const handleAddOfferItem = (offerItem: PendingOfferItemDto) => {
     setItems((prev) => {
-      if (prev.some((r) => r.offerItemId === offerItem.offerItemId)) {
-        return prev;
-      }
       const selectedIdx = prev.findIndex((r) => r.id === selectedItemId && !r.itemName.trim() && !r.offerItemId);
       const anyBlankIdx =
         selectedIdx >= 0
@@ -1989,6 +1986,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
                 pendingItems={pendingOfferItems}
                 completedItems={completedOfferItems}
                 invoiceRows={items}
+                selectedRowId={selectedItemId}
                 onAddOfferItem={handleAddOfferItem}
                 onRemoveOfferItem={handleRemoveOfferItem}
                 onToggleForceCompleteInInvoice={handleToggleForceCompleteInInvoice}

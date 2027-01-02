@@ -47,6 +47,7 @@ export interface PendingOfferItemDto {
 }
 
 export interface LinkedInvoiceRowSummary {
+  id?: string;
   offerItemId?: string;
   bales: string;
   pcs: string;
@@ -63,6 +64,7 @@ interface PendingOffersCardProps {
   pendingItems: PendingOfferItemDto[];
   completedItems: PendingOfferItemDto[];
   invoiceRows: LinkedInvoiceRowSummary[];
+  selectedRowId?: string;
   onAddOfferItem: (offerItem: PendingOfferItemDto) => void;
   onRemoveOfferItem: (offerItemId: string) => void;
   onToggleForceCompleteInInvoice: (offerItemId: string, forceComplete: boolean) => void;
@@ -87,6 +89,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   pendingItems,
   completedItems: _completedItems,
   invoiceRows,
+  selectedRowId,
   onAddOfferItem,
   onRemoveOfferItem,
   onToggleForceCompleteInInvoice,
@@ -176,8 +179,13 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
         e.stopImmediatePropagation();
         const target = visiblePending[activeIdx] ?? visiblePending[0];
         if (!target) return;
-        const alreadySelected = invoiceRows.some((r) => r.offerItemId === target.offerItemId);
-        if (!alreadySelected) {
+        const activeRow = selectedRowId
+          ? invoiceRows.find((r) => r.id === selectedRowId)
+          : undefined;
+        const alreadyInCurrentRow = activeRow
+          ? activeRow.offerItemId === target.offerItemId
+          : invoiceRows.some((r) => r.offerItemId === target.offerItemId);
+        if (!alreadyInCurrentRow) {
           onAddOfferItem(target);
         } else {
           onCloseModal();
@@ -186,7 +194,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
     };
     window.addEventListener('keydown', handleKey, true);
     return () => window.removeEventListener('keydown', handleKey, true);
-  }, [onCloseModal, visiblePending, activeIdx, invoiceRows, onAddOfferItem]);
+  }, [onCloseModal, visiblePending, activeIdx, invoiceRows, selectedRowId, onAddOfferItem]);
 
   return (
     <Card className="flex flex-col shrink-0 overflow-hidden">
@@ -377,16 +385,14 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        {!isSelected && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            icon="add_shopping_cart"
-                            onClick={() => onAddOfferItem(item)}
-                          >
-                            Add
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon="add_shopping_cart"
+                          onClick={() => onAddOfferItem(item)}
+                        >
+                          {isSelected ? 'Add Again' : 'Add'}
+                        </Button>
                         <Button
                           variant="danger"
                           size="sm"
