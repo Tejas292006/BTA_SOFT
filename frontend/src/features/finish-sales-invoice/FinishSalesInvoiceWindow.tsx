@@ -919,10 +919,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       if (prev.some((r) => r.offerItemId === offerItem.offerItemId)) {
         return prev;
       }
-      const hasOnlyBlankRow = prev.length === 1 && !prev[0].itemName.trim();
-      const base = hasOnlyBlankRow ? [] : prev;
-      const newRow = buildRowFromOfferItem(offerItem, base.length + 1);
-      const next = [...base, newRow];
+      const selectedIdx = prev.findIndex((r) => r.id === selectedItemId && !r.itemName.trim() && !r.offerItemId);
+      const anyBlankIdx =
+        selectedIdx >= 0
+          ? selectedIdx
+          : prev.findIndex((r) => !r.itemName.trim() && !r.offerItemId);
+
+      let next: InvoiceItemRow[];
+      let newRow: InvoiceItemRow;
+      if (anyBlankIdx >= 0) {
+        newRow = buildRowFromOfferItem(offerItem, anyBlankIdx + 1);
+        next = prev.map((r, idx) => (idx === anyBlankIdx ? newRow : r));
+      } else {
+        newRow = buildRowFromOfferItem(offerItem, prev.length + 1);
+        next = [...prev, newRow];
+      }
       setSelectedItemId(newRow.id);
       syncSundryGrossPercentages(next);
       return next;
@@ -1227,14 +1238,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
     async (rowId: string, rawCase: string): Promise<boolean> => {
       const c = rawCase.trim().toUpperCase();
       if (!c || !form.supplierId) return true;
-      const intraDup = items.find((r) => r.id !== rowId && r.caseNo.trim().toUpperCase() === c);
-      if (intraDup) {
-        const msg = `Case No. "${c}" is already used in another row of this invoice.`;
-        setErrorMessage(msg);
-        onStatusToast(msg);
-        focusField(`cell-${rowId}-caseNo`);
-        return false;
-      }
+      // Same Case No. IS allowed within the same invoice; only block across OTHER invoices of same Supplier
       try {
         const params = new URLSearchParams({ supplierId: form.supplierId, caseNo: c });
         if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
@@ -1251,7 +1255,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       }
       return true;
     },
-    [form.supplierId, items, editingInvoiceId, onStatusToast],
+    [form.supplierId, editingInvoiceId, onStatusToast],
   );
 
   const handleSaveEntry = async () => {
@@ -1349,22 +1353,6 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         `Must equal calculated ₹${calcNetNum.toFixed(2)}.`,
       );
       return;
-    }
-
-    const seenCases = new Set<string>();
-    for (const row of items) {
-      const c = row.caseNo.trim();
-      if (!c) continue;
-      const upper = c.toUpperCase();
-      if (seenCases.has(upper)) {
-        const msg = `Duplicate Case No. "${c}" in Invoice Line Items. Same Case No. cannot repeat for the same Supplier.`;
-        setErrorMessage(msg);
-        onStatusToast(msg);
-        setSelectedItemId(row.id);
-        focusField(`cell-${row.id}-caseNo`);
-        return;
-      }
-      seenCases.add(upper);
     }
 
     setIsSaving(true);

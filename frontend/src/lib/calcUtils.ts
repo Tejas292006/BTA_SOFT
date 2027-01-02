@@ -18,8 +18,8 @@ export function extractCutNumericValue(cutStr: string): number | null {
   const trimmed = cutStr.trim();
   if (!trimmed) return null;
   // Reject range expressions like "1-2" or "1.0-1.5"
-  if (/^\d+(?:\.\d+)?\s*[-–]\s*\d/.test(trimmed)) return null;
-  const match = trimmed.match(/^(\d+(?:\.\d+)?)\b/);
+  if (/^(?:\d+(?:\.\d+)?|\.\d+)\s*[-–]\s*(?:\d|\.)/.test(trimmed)) return null;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?|\.\d+)/);
   if (!match) return null;
   const parsed = Number.parseFloat(match[1]);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;

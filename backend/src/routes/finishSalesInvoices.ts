@@ -123,18 +123,10 @@ async function validateSupplierUniqueness(
     }
   }
 
-  // 2. Check duplicate Case No. within submitted invoice line items
-  const cleanedCases = caseNos.map((c) => c.trim()).filter(Boolean);
-  const seen = new Set<string>();
-  for (const c of cleanedCases) {
-    const upper = c.toUpperCase();
-    if (seen.has(upper)) {
-      return `Duplicate Case No. "${c}" in this invoice. Each line item must have a unique Case No.`;
-    }
-    seen.add(upper);
-  }
+  // 2. Allow duplicate Case No. within the SAME invoice; deduplicate for DB cross-invoice check
+  const cleanedCases = Array.from(new Set(caseNos.map((c) => c.trim()).filter(Boolean)));
 
-  // 3. Check duplicate Case No. across existing invoices for the same Supplier
+  // 3. Check duplicate Case No. across OTHER existing invoices for the same Supplier
   if (cleanedCases.length > 0) {
     const dupCaseItem = await prisma.finishSalesInvoiceItem.findFirst({
       where: {
