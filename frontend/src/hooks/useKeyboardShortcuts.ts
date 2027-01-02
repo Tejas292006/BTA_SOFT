@@ -131,17 +131,17 @@ export function useKeyboardShortcuts({
             target.tagName === 'SELECT' ||
             target.getAttribute('data-form-select') === 'true')
         ) {
-          // On native <select>, first Enter opens the dropdown picker (like Space)
+          // Only open native <select> on Enter if it currently has NO value; otherwise advance to next column
           if (target.tagName === 'SELECT') {
             const sel = target as HTMLSelectElement;
-            if (sel.dataset.enterOpened !== 'true') {
+            if (!sel.value.trim() && sel.dataset.enterOpened !== 'true') {
               try {
                 (sel as HTMLSelectElement & { showPicker?: () => void }).showPicker?.();
                 sel.dataset.enterOpened = 'true';
                 e.preventDefault();
                 return;
               } catch {
-                // Browser blocked showPicker; fall through to advance
+                // Browser blocked showPicker; fall through to compulsory check / advance
               }
             }
             delete sel.dataset.enterOpened;

@@ -139,12 +139,30 @@ export const FormField: React.FC<FormFieldProps> = ({
       )
     : rawMetaItems;
 
-  const selectAndClose = (val: string) => {
+  const selectAndClose = (val: string, advanceNext = false) => {
     justSelectedRef.current = true;
     onChange(val);
     setMenuOpen(false);
     setSearchQuery('');
     window.setTimeout(() => {
+      if (advanceNext && triggerRef.current) {
+        const allControls = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            'input:not([type="hidden"]):not([type="file"]):not([disabled]), select:not([disabled]), button[data-form-select="true"]:not([disabled]), button#workspace-save-btn:not([disabled])',
+          ),
+        ).filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
+        const currentIdx = allControls.indexOf(triggerRef.current);
+        if (currentIdx !== -1) {
+          for (let i = currentIdx + 1; i < allControls.length; i += 1) {
+            const candidate = allControls[i];
+            if (candidate.tagName === 'INPUT' && (candidate as HTMLInputElement).readOnly) {
+              continue;
+            }
+            candidate.focus();
+            return;
+          }
+        }
+      }
       triggerRef.current?.focus();
     }, 0);
   };
@@ -191,11 +209,12 @@ export const FormField: React.FC<FormFieldProps> = ({
           (activeIdx >= 0 && metaItems[activeIdx]) ||
           metaItems[0];
         if (targetItem) {
-          selectAndClose(targetItem.value);
+          selectAndClose(targetItem.value, Boolean(targetItem.value));
         }
         return;
       }
-      if (!readOnly) {
+      // If a value is already selected, let Enter advance to the next column (do NOT reopen)
+      if (!value && !readOnly) {
         e.preventDefault();
         e.stopPropagation();
         e.nativeEvent.stopImmediatePropagation();
@@ -274,9 +293,11 @@ export const FormField: React.FC<FormFieldProps> = ({
                   justSelectedRef.current = false;
                   return;
                 }
-                setMenuOpen(true);
-                const idx = rawMetaItems.findIndex((it) => it.value === value);
-                setActiveIdx(idx >= 0 ? idx : 0);
+                if (!value) {
+                  setMenuOpen(true);
+                  const idx = rawMetaItems.findIndex((it) => it.value === value);
+                  setActiveIdx(idx >= 0 ? idx : 0);
+                }
               }}
               onClick={() => {
                 if (readOnly) return;

@@ -85,7 +85,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   supplierSelected,
   loading,
   pendingItems,
-  completedItems,
+  completedItems: _completedItems,
   invoiceRows,
   onAddOfferItem,
   onRemoveOfferItem,
@@ -94,7 +94,6 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   onAddAllPending,
   onCloseModal,
 }) => {
-  const [showCompleted] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -145,7 +144,6 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
       .includes(normalizedSearch);
   };
   const visiblePending = pendingItems.filter(matchesSearch);
-  const visibleCompleted = completedItems.filter(matchesSearch);
 
   useEffect(() => {
     if (!onCloseModal) return;
@@ -227,7 +225,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
 
       {loading ? (
         <div className="px-3 py-2 text-xs text-slate-500">Loading Finish Offer orders...</div>
-      ) : visiblePending.length === 0 && (!showCompleted || visibleCompleted.length === 0) ? (
+      ) : visiblePending.length === 0 ? (
         <div className="px-3 py-2 text-xs text-slate-500 flex items-center justify-between">
           <span>
             {normalizedSearch
@@ -402,33 +400,6 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                 );
               })}
 
-              {showCompleted &&
-                visibleCompleted.map((item) => (
-                  <tr key={`done-${item.offerItemId}`} className="bg-slate-50/70 text-slate-500">
-                    <td className="px-3 py-2 text-center">
-                      <span className="material-symbols-rounded text-[16px] text-emerald-600">
-                        check_circle
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 font-mono">
-                      #{item.offerEntryNo} ({formatShortDate(item.offerDate)})
-                    </td>
-                    <td className="px-3 py-2">{item.itemName}</td>
-                    <td className="px-3 py-2 text-right font-mono">
-                      {item.orderedQty.toFixed(2)} {item.qtyType}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">
-                      {item.billedQty.toFixed(2)} {item.qtyType}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">0.00 {item.qtyType}</td>
-                    <td className="px-3 py-2 text-right font-mono">₹{item.rate.toFixed(2)}</td>
-                    <td className="px-3 py-2" colSpan={2}>
-                      <Badge tone="emerald">
-                        {item.isCleared ? 'Force Completed' : 'Completed'}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
             </tbody>
           </table>
         </div>

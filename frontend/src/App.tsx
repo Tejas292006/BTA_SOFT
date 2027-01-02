@@ -90,6 +90,25 @@ export const App: React.FC = () => {
       setActiveMasterTab(masterTab);
     }
     setStatusMessage(null);
+    window.setTimeout(() => {
+      const firstFieldByScreen: Partial<Record<ScreenId, string>> = {
+        'finish-offer': 'entry-no',
+        'finish-sales-invoice': 'inv-entry',
+        'payment-advise': 'pa-entry',
+        'party-master': 'pm-name',
+        'supplier-master': 'sm-name',
+        'agent-master': 'am-name',
+        'item-master': 'im-name',
+        'category-master': 'cat-name',
+        'cut-master': 'cut-name',
+        'transport-master': 'tr-name',
+        'city-master': 'city-name',
+      };
+      const targetId = firstFieldByScreen[screen];
+      if (targetId) {
+        document.getElementById(targetId)?.focus();
+      }
+    }, 60);
   }, []);
 
   const handleStatusToast = useCallback((message: string) => {
