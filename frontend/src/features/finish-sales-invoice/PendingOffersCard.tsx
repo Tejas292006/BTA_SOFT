@@ -94,7 +94,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
   onAddAllPending,
   onCloseModal,
 }) => {
-  const [showCompleted, setShowCompleted] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(true);
   const [forcingId, setForcingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -387,16 +387,7 @@ export const PendingOffersCard: React.FC<PendingOffersCardProps> = ({
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        {isSelected ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon="remove_circle_outline"
-                            onClick={() => onRemoveOfferItem(item.offerItemId)}
-                          >
-                            Remove
-                          </Button>
-                        ) : (
+                        {!isSelected && (
                           <Button
                             variant="outline"
                             size="sm"

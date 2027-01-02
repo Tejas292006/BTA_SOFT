@@ -7,6 +7,8 @@ export interface TableColumn<T> {
   align?: 'left' | 'right' | 'center';
   tabular?: boolean;
   readOnly?: boolean;
+  required?: boolean;
+  positiveOnly?: boolean;
   placeholder?: string;
   options?: string[];
   optionItems?: Array<{ value: string; label: string }>;
@@ -126,6 +128,7 @@ export function DataTable<T extends { id: string }>({
                           value={raw}
                           title={selectedOptLabel || col.header}
                           aria-label={`${col.header} row ${row.id}`}
+                          data-required={col.required || col.header.includes('*') ? 'true' : undefined}
                           style={SELECT_CHEVRON_STYLE}
                           onChange={(e) => onCellChange(row.id, col.key, e.target.value)}
                           onClick={() => onCellClick?.(row.id, col.key)}
@@ -148,6 +151,8 @@ export function DataTable<T extends { id: string }>({
                           value={raw}
                           title={raw || col.placeholder || col.header}
                           aria-label={`${col.header} row ${row.id}`}
+                          data-required={col.required || col.header.includes('*') ? 'true' : undefined}
+                          data-positive={col.positiveOnly ? 'true' : undefined}
                           placeholder={col.placeholder ?? '—'}
                           onFocus={(e) => {
                             if (col.tabular && isDefaultZero(raw)) {

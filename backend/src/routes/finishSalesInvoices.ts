@@ -428,6 +428,7 @@ finishSalesInvoicesRouter.get('/next-entry-no', async (_req, res, next) => {
 
 finishSalesInvoicesRouter.get('/check-unique', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const ctx = await getActiveContext();
     const supplierId = cleanStr(req.query.supplierId);
     const suppBillNo = cleanStr(req.query.suppBillNo)?.toUpperCase() ?? null;
@@ -598,6 +599,10 @@ finishSalesInvoicesRouter.post('/', async (req: Request, res: Response, next: Ne
     for (let i = 0; i < items.length; i += 1) {
       if (!items[i].cut) {
         res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+      if (!(items[i].rate > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate is compulsory and must be greater than 0.` });
         return;
       }
     }
@@ -806,6 +811,10 @@ finishSalesInvoicesRouter.put('/:id', async (req: Request, res: Response, next: 
     for (let i = 0; i < items.length; i += 1) {
       if (!items[i].cut) {
         res.status(400).json({ error: `Row #${i + 1}: Cut is compulsory.` });
+        return;
+      }
+      if (!(items[i].rate > 0)) {
+        res.status(400).json({ error: `Row #${i + 1}: Rate is compulsory and must be greater than 0.` });
         return;
       }
     }

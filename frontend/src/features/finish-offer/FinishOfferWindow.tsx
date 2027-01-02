@@ -456,7 +456,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
       },
       { key: 'shadeDet', header: 'Shade', widthClass: 'w-[9%]', placeholder: 'Shade' },
       { key: 'pcs', header: 'Pcs', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0' },
-      { key: 'quantity', header: 'Qty *', widthClass: 'w-[8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'quantity', header: 'Qty *', widthClass: 'w-[8%]', align: 'right', tabular: true, positiveOnly: true, placeholder: '0.00' },
       {
         key: 'qtyType',
         header: 'Qty Type *',
@@ -464,7 +464,7 @@ export const FinishOfferWindow: React.FC<FinishOfferWindowProps> = ({
         optionItems: qtyTypeSelectOptions,
         emptyOptionLabel: 'Type',
       },
-      { key: 'rate', header: 'Rate *', widthClass: 'w-[7.5%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate *', widthClass: 'w-[7.5%]', align: 'right', tabular: true, positiveOnly: true, placeholder: '0.00' },
       {
         key: 'rateOn',
         header: 'Rate On *',

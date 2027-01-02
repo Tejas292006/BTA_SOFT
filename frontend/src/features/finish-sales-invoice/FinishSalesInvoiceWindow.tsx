@@ -619,7 +619,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       { key: 'pcs', header: 'Pcs', widthClass: 'w-[4.8%]', align: 'right', tabular: true, placeholder: '0' },
       { key: 'meters', header: 'Mtr', widthClass: 'w-[6%]', align: 'right', tabular: true, placeholder: '0.00' },
       { key: 'kgs', header: 'Kg', widthClass: 'w-[5.2%]', align: 'right', tabular: true, placeholder: '0.00' },
-      { key: 'rate', header: 'Rate', widthClass: 'w-[5.8%]', align: 'right', tabular: true, placeholder: '0.00' },
+      { key: 'rate', header: 'Rate *', widthClass: 'w-[5.8%]', align: 'right', tabular: true, positiveOnly: true, placeholder: '0.00' },
       {
         key: 'rtOn',
         header: 'Rate On',
@@ -846,14 +846,21 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         ? 'KG'
         : 'METER';
 
-    // Copy remaining offer values faithfully into their exact column (never convert Bale/Pcs/Kg into Meters)
+    // Copy remaining offer values faithfully; if cut is mathematical and meters isn't set, auto-calc meters = cut * pcs
     const balesNum = isQtyBale ? qty : 0;
     const remPcsVal =
       offerItem.remainingPcs !== undefined ? offerItem.remainingPcs : offerItem.pcs;
     const remKgsVal =
       offerItem.remainingKgs !== undefined ? offerItem.remainingKgs : (offerItem.kgs ?? 0);
     const pcsNum = isQtyPcs ? qty : remPcsVal > 0 ? remPcsVal : 0;
-    const metersNum = isQtyMeter ? qty : 0;
+    const cutDisplay = offerItem.cutName || (offerItem.cut !== null ? String(offerItem.cut) : '');
+    const calcMtrStr =
+      !isQtyMeter && pcsNum > 0 ? computeMetersFromCutPcs(cutDisplay, String(pcsNum)) : null;
+    const metersNum = isQtyMeter
+      ? qty
+      : calcMtrStr !== null
+      ? parseFloat(calcMtrStr)
+      : 0;
     const kgsNum = isQtyKg ? qty : remKgsVal > 0 ? Number(remKgsVal) : 0;
 
     const balesStr = balesNum > 0 ? String(balesNum) : '';
@@ -876,7 +883,7 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
       categoryName: (offerItem as PendingOfferItemDto & { categoryName?: string }).categoryName ?? '',
       descr: offerItem.shadeDet || offerItem.remark || '',
       bales: balesStr,
-      cut: offerItem.cutName || (offerItem.cut !== null ? String(offerItem.cut) : ''),
+      cut: cutDisplay,
       pcs: pcsStr,
       meters: metersStr,
       kgs: kgsStr,
@@ -1214,39 +1221,48 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
 
   useEffect(() => {
     const billNo = form.suppBillNo.trim().toUpperCase();
+    // Always clear previous duplicate error when editing; only flag if confirmed in SAVED DB data
+    setFieldErrors((prev) => {
+      if (!prev.suppBillNo || !prev.suppBillNo.toLowerCase().includes('already exists')) return prev;
+      const next = { ...prev };
+      delete next.suppBillNo;
+      return next;
+    });
     if (!form.supplierId || !billNo) return;
+    let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
         const params = new URLSearchParams({ supplierId: form.supplierId, suppBillNo: billNo });
         if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
-        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`);
+        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`, {
+          cache: 'no-store',
+        });
         const data = await res.json().catch(() => ({ ok: true }));
+        if (cancelled) return;
         if (data && data.ok === false && data.field === 'suppBillNo' && data.error) {
           setFieldErrors((prev) => ({ ...prev, suppBillNo: data.error }));
-        } else {
-          setFieldErrors((prev) => {
-            if (!prev.suppBillNo || !prev.suppBillNo.toLowerCase().includes('already exists')) return prev;
-            const next = { ...prev };
-            delete next.suppBillNo;
-            return next;
-          });
         }
       } catch {
         // Ignore transient network errors during live check
       }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [form.supplierId, form.suppBillNo, editingInvoiceId]);
 
   const checkCaseNoUnique = useCallback(
     async (rowId: string, rawCase: string): Promise<boolean> => {
       const c = rawCase.trim().toUpperCase();
       if (!c || !form.supplierId) return true;
-      // Same Case No. IS allowed within the same invoice; only block across OTHER invoices of same Supplier
+      // Only check SAVED invoices in the DB for the same supplier (never block unsaved entries in this form)
       try {
         const params = new URLSearchParams({ supplierId: form.supplierId, caseNo: c });
         if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
-        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`);
+        const res = await fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`, {
+          cache: 'no-store',
+        });
         const data = await res.json().catch(() => ({ ok: true }));
         if (data && data.ok === false && data.error) {
           setErrorMessage(data.error);
@@ -1332,6 +1348,14 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
         onStatusToast(msg);
         setSelectedItemId(r.id);
         focusField(`cell-${r.id}-cut`);
+        return;
+      }
+      if (!(parseFloat(r.rate) > 0)) {
+        const msg = `${rowLabel}: Rate is compulsory and must be greater than 0.`;
+        setErrorMessage(msg);
+        onStatusToast(msg);
+        setSelectedItemId(r.id);
+        focusField(`cell-${r.id}-rate`);
         return;
       }
     }
@@ -1593,28 +1617,26 @@ export const FinishSalesInvoiceWindow: React.FC<FinishSalesInvoiceWindowProps> =
               onChange={updateField('suppBillNo')}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === 'Tab') {
-                  if (fieldErrors.suppBillNo) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onStatusToast(fieldErrors.suppBillNo);
-                    return;
-                  }
                   const billNo = form.suppBillNo.trim().toUpperCase();
                   if (form.supplierId && billNo) {
                     e.preventDefault();
                     e.stopPropagation();
                     const params = new URLSearchParams({ supplierId: form.supplierId, suppBillNo: billNo });
                     if (editingInvoiceId) params.set('excludeInvoiceId', editingInvoiceId);
-                    void fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`)
+                    void fetch(`/api/finish-sales-invoices/check-unique?${params.toString()}`, {
+                      cache: 'no-store',
+                    })
                       .then((res) => res.json().catch(() => ({ ok: true })))
                       .then((data) => {
                         if (data && data.ok === false && data.error) {
                           setFieldErrorAndFocus('suppBillNo', 'inv-supp-bill', data.error);
                         } else {
+                          clearFieldError('suppBillNo');
                           document.getElementById('inv-supp-agent')?.focus();
                         }
                       })
                       .catch(() => {
+                        clearFieldError('suppBillNo');
                         document.getElementById('inv-supp-agent')?.focus();
                       });
                   }

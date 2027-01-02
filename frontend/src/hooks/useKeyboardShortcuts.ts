@@ -62,7 +62,22 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // Block leaving a field that currently has a validation error (Enter / Tab / Arrows)
+      // Disable Tab key navigation everywhere — only Enter should advance between fields
+      if (e.key === 'Tab' && !isPaletteOpen) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'SELECT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.getAttribute('data-form-select') === 'true')
+        ) {
+          e.preventDefault();
+          return;
+        }
+      }
+
+      // Block leaving a field that currently has a validation error (Enter / Arrows)
       if (
         (e.key === 'Tab' ||
           e.key === 'Enter' ||
@@ -125,6 +140,11 @@ export function useKeyboardShortcuts({
             if (!rawVal) {
               e.preventDefault();
               onStatusToast('This field is compulsory — please fill or select a value first.');
+              return;
+            }
+            if (target.getAttribute('data-positive') === 'true' && !(parseFloat(rawVal) > 0)) {
+              e.preventDefault();
+              onStatusToast('Please enter a value greater than 0 before moving ahead.');
               return;
             }
           }
